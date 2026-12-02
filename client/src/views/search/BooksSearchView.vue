@@ -256,12 +256,22 @@ const loadingBooks: Ref<boolean> = ref(false);
  */
 const infiniteScrollTrigger: Ref<HTMLElement | null> = ref(null);
 
-const sortOptions = [
+const sortOptions = computed(() => [
 	{title: t(AppLabels.SORT_NAME_ASC), value: SortType.NAME_ASC},
 	{title: t(AppLabels.SORT_NAME_DESC), value: SortType.NAME_DESC},
 	{title: t(AppLabels.SORT_DATE_NEWEST), value: SortType.DATE_NEWEST},
-	{title: t(AppLabels.SORT_DATE_OLDEST), value: SortType.DATE_OLDEST}
-]
+	{title: t(AppLabels.SORT_DATE_OLDEST), value: SortType.DATE_OLDEST},
+	{title: t(AppLabels.SORT_AUTHOR_LAST_NAME_ASC), value: SortType.AUTHOR_LAST_NAME_ASC},
+	{title: t(AppLabels.SORT_AUTHOR_LAST_NAME_DESC), value: SortType.AUTHOR_LAST_NAME_DESC},
+	{title: t(AppLabels.SORT_PUBLISHED_NEWEST), value: SortType.PUBLISHED_NEWEST},
+	{title: t(AppLabels.SORT_PUBLISHED_OLDEST), value: SortType.PUBLISHED_OLDEST},
+	{title: t(AppLabels.SORT_PUBLISHER_ASC), value: SortType.PUBLISHER_ASC},
+	{title: t(AppLabels.SORT_PUBLISHER_DESC), value: SortType.PUBLISHER_DESC},
+	{title: t(AppLabels.SORT_PAGES_ASC), value: SortType.PAGES_ASC},
+	{title: t(AppLabels.SORT_PAGES_DESC), value: SortType.PAGES_DESC},
+	{title: t(AppLabels.SORT_CATEGORY_ASC), value: SortType.CATEGORY_ASC},
+	{title: t(AppLabels.SORT_CATEGORY_DESC), value: SortType.CATEGORY_DESC}
+])
 
 /**
  *

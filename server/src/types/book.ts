@@ -1,5 +1,6 @@
 import {BookStockStatusEnum} from "@vaultisse/types/book/IBookStock";
 import {ReadingStatusEnum} from "@vaultisse/types/book/IReadingStatus";
+import {SortType} from "@vaultisse/types/search/SortType";
 
 export interface BookAuthor {
     id: number;
@@ -23,7 +24,7 @@ export interface BookSearchFilter {
     filters: string[];
     dateFrom?: string;
     dateTo?: string;
-    sort: string;
+    sort: SortType;
     page: number;
 }
 

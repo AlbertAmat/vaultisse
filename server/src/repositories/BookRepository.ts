@@ -60,6 +60,7 @@ export class BookRepository {
             FROM books
                      LEFT JOIN book_authors ON books.id = book_authors.book_id
                      LEFT JOIN authors ON book_authors.author_id = authors.id
+                     LEFT JOIN categories ON categories.id = books.category_id AND categories.vault_id = $1
                      LEFT JOIN book_reading_status brs ON brs.book_id = books.id AND brs.user_id = $2
         `;
 
@@ -129,11 +130,28 @@ export class BookRepository {
         }
         const totalResults = await this.db.query(totalQuery, params);
 
+        // Names are unstructured: use "Last, First" or the final word, and
+        // the alphabetically first surname when a book has multiple authors.
+        const authorName = "BTRIM(REGEXP_REPLACE(authors.name, '[[:space:]]+', ' ', 'g'))";
+        const authorLastName = `MIN(NULLIF(LOWER(BTRIM(CASE
+            WHEN POSITION(',' IN ${authorName}) > 0 THEN SPLIT_PART(${authorName}, ',', 1)
+            ELSE REGEXP_REPLACE(${authorName}, '^.* ', '')
+        END)), ''))`;
         const ORDER_BY_CLAUSES: Record<SortType, string> = {
             [SortType.NAME_ASC]: "books.name ASC",
             [SortType.NAME_DESC]: "books.name DESC",
             [SortType.DATE_NEWEST]: "books.date_created DESC",
-            [SortType.DATE_OLDEST]: "books.date_created ASC"
+            [SortType.DATE_OLDEST]: "books.date_created ASC",
+            [SortType.AUTHOR_LAST_NAME_ASC]: `${authorLastName} ASC NULLS LAST`,
+            [SortType.AUTHOR_LAST_NAME_DESC]: `${authorLastName} DESC NULLS LAST`,
+            [SortType.PUBLISHED_NEWEST]: "books.published_date DESC NULLS LAST",
+            [SortType.PUBLISHED_OLDEST]: "books.published_date ASC NULLS LAST",
+            [SortType.PUBLISHER_ASC]: "NULLIF(LOWER(BTRIM(books.publisher)), '') ASC NULLS LAST",
+            [SortType.PUBLISHER_DESC]: "NULLIF(LOWER(BTRIM(books.publisher)), '') DESC NULLS LAST",
+            [SortType.PAGES_ASC]: "books.pages ASC NULLS LAST",
+            [SortType.PAGES_DESC]: "books.pages DESC NULLS LAST",
+            [SortType.CATEGORY_ASC]: "NULLIF(LOWER(BTRIM(categories.name)), '') ASC NULLS LAST",
+            [SortType.CATEGORY_DESC]: "NULLIF(LOWER(BTRIM(categories.name)), '') DESC NULLS LAST"
         };
 
         sqlStatement += `
@@ -145,8 +163,9 @@ export class BookRepository {
                 books.category_id,
                 books.language_code,
                 brs.status,
-                books.date_created
-            ORDER BY ${ORDER_BY_CLAUSES[filter.sort as SortType]}
+                books.date_created,
+                categories.name
+            ORDER BY ${ORDER_BY_CLAUSES[filter.sort]}, books.name ASC, books.id ASC
             LIMIT ${MAX_ROWS} OFFSET ${skip};
         `;
 

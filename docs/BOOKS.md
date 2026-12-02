@@ -276,7 +276,17 @@ unavailable" without fetching the file.
 - **`GET /book/search`** - paginated (50/page), filterable by free-text
   `query` (matches name or ISBN), `category_id` (one or more), a date range,
   and `sort` (`SortType`: `NAME_ASC` default, `NAME_DESC`, `DATE_NEWEST`,
-  `DATE_OLDEST`).
+  `DATE_OLDEST`, `AUTHOR_LAST_NAME_ASC` / `AUTHOR_LAST_NAME_DESC`,
+  `PUBLISHED_NEWEST` / `PUBLISHED_OLDEST`, `PUBLISHER_ASC` / `PUBLISHER_DESC`,
+  `PAGES_ASC` / `PAGES_DESC`, `CATEGORY_ASC` / `CATEGORY_DESC`).
+  New metadata sorts put missing values last in both directions. Text keys
+  are case-insensitive; ties use title then book ID for stable pagination.
+  Author sorting approximates the surname using the last word, or the text
+  before a comma in `Last, First` names. For multiple authors, it uses the
+  alphabetically first surname, retaining the full author list in results.
+  Compound surnames and suffixes are not specially parsed. Category grouping
+  remains a display option and orders sections alphabetically independently
+  of the selected sort.
 - **`filters`** (comma-separated `SearchFilter` values) layer on top:
 
   | Filter | Meaning |

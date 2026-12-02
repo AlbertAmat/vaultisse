@@ -2,6 +2,8 @@ import axios from "axios";
 import {setupTestApp} from "../helpers/testApp";
 import {createAuthenticatedUser, ITestUser} from "../helpers/auth";
 import {appService} from "../../src/AppService";
+import {SortType} from "@vaultisse/types/search/SortType";
+import {ISearchResponse} from "@vaultisse/types/search/ISearchResponse";
 
 jest.mock("axios");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -148,6 +150,106 @@ describe("DELETE /book/:id", () => {
 });
 
 describe("GET /book/search", () => {
+    it("sorts by inferred surname in both directions, preserving all authors and putting missing names last", async () => {
+        const fixtures = [
+            {name: "Z Title", authors: ["  jane   Austen  ", "Zoe Zulu"]},
+            {name: "A Title", authors: ["brown, Alice"]},
+            {name: "M Title", authors: ["Plato"]},
+            {name: "Missing Author", authors: []},
+            {name: "Blank Author", authors: ["   "]},
+        ];
+        const ids: number[] = [];
+        for (const fixture of fixtures) {
+            const created = await user.agent.post("/api/rest/book").field("name", fixture.name);
+            expect(created.status).toBe(200);
+            ids.push(created.body);
+            const authors: number[] = [];
+            for (const name of fixture.authors) {
+                const author = await user.agent.post("/api/rest/author").send({name});
+                expect(author.status).toBe(200);
+                authors.push(author.body.id);
+            }
+            const updated = await user.agent.put(`/api/rest/book/${created.body}`).send({
+                name: fixture.name, authors,
+            });
+            expect(updated.status).toBe(200);
+        }
+        for (const [sort, order] of [
+            [SortType.AUTHOR_LAST_NAME_ASC, [0, 1, 2, 4, 3]],
+            [SortType.AUTHOR_LAST_NAME_DESC, [2, 1, 0, 4, 3]],
+        ] as const) {
+            const res = await user.agent.get("/api/rest/book/search").query({sort});
+            expect(res.status).toBe(200);
+            const body: ISearchResponse = res.body;
+            expect(body.books.map(book => book.id)).toEqual(order.map(index => ids[index]));
+            expect(body.books.find(book => book.id === ids[0])?.authors).toHaveLength(2);
+            expect(body.total).toBe(fixtures.length);
+        }
+    });
+
+    it.each([
+        [SortType.PUBLISHED_OLDEST, [0, 1, 2]],
+        [SortType.PUBLISHED_NEWEST, [1, 0, 2]],
+        [SortType.PUBLISHER_ASC, [0, 1, 2]],
+        [SortType.PUBLISHER_DESC, [1, 0, 2]],
+        [SortType.PAGES_ASC, [0, 1, 2]],
+        [SortType.PAGES_DESC, [1, 0, 2]],
+        [SortType.CATEGORY_ASC, [0, 1, 2]],
+        [SortType.CATEGORY_DESC, [1, 0, 2]],
+    ])("sorts metadata with %s and puts missing values last", async (sort, order) => {
+        const ids: number[] = [];
+        const fixtures = [
+            {name: "Z Title", publisher: "alpha", pages: 9, published_date: "1999-01-01", category: "alpha"},
+            {name: "A Title", publisher: "Beta", pages: 100, published_date: "2024-01-01", category: "Beta"},
+            {name: "Missing Metadata", publisher: "", pages: null, published_date: null, category: null},
+        ];
+        for (const fixture of fixtures) {
+            let categoryId: number | null = null;
+            if (fixture.category) {
+                const category = await user.agent.post("/api/rest/category").send({name: fixture.category});
+                expect(category.status).toBe(200);
+                categoryId = category.body.id;
+            }
+            const created = await user.agent.post("/api/rest/book").field("name", fixture.name);
+            expect(created.status).toBe(200);
+            ids.push(created.body);
+            const updated = await user.agent.put(`/api/rest/book/${created.body}`).send({
+                name: fixture.name, publisher: fixture.publisher, pages: fixture.pages,
+                published_date: fixture.published_date, category_id: categoryId, authors: [],
+            });
+            expect(updated.status).toBe(200);
+        }
+        const res = await user.agent.get("/api/rest/book/search").query({sort});
+        expect(res.status).toBe(200);
+        const body: ISearchResponse = res.body;
+        expect(body.books.map(book => book.id)).toEqual(order.map(index => ids[index]));
+        expect(body.total).toBe(fixtures.length);
+    });
+
+    it("uses book ID to keep tied metadata sorts stable across pages", async () => {
+        const created = await user.agent.post("/api/rest/book").field("name", "Tied Title");
+        expect(created.status).toBe(200);
+        const db = appService.getDatabasePool();
+        await db.query("UPDATE books SET publisher = 'Same Publisher' WHERE id = $1", [created.body]);
+        await db.query(`
+            INSERT INTO books (name, vault_id, user_created, publisher)
+            SELECT 'Tied Title', vault_id, user_created, 'Same Publisher'
+            FROM books CROSS JOIN generate_series(1, 50) WHERE id = $1
+        `, [created.body]);
+        const first = await user.agent.get("/api/rest/book/search").query({sort: SortType.PUBLISHER_ASC, page: 0});
+        const second = await user.agent.get("/api/rest/book/search").query({sort: SortType.PUBLISHER_ASC, page: 1});
+        expect(first.status).toBe(200);
+        expect(second.status).toBe(200);
+        const firstBody: ISearchResponse = first.body;
+        const secondBody: ISearchResponse = second.body;
+        expect(firstBody.books).toHaveLength(50);
+        expect(secondBody.books).toHaveLength(1);
+        expect(firstBody.total).toBe(51);
+        const ids = [...firstBody.books, ...secondBody.books].map(book => book.id);
+        expect(new Set(ids).size).toBe(51);
+        expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    });
+
     it("finds a book by (partial, case-insensitive) name", async () => {
         await user.agent.post("/api/rest/book").field("name", "The Great Gatsby");
         const res = await user.agent.get("/api/rest/book/search").query({query: "great gatsby"});
