@@ -21,6 +21,7 @@
  */
 import {Request, Response, Router} from 'express';
 import {appService} from "../../AppService";
+import {audited} from "../../middlewares/ActivityAuditMiddleware";
 import {requireAuth} from "../../middlewares/AuthMiddleware";
 import {requireVaultPermission} from "../../middlewares/VaultPermissionMiddleware";
 import {ImportController, uploadCsv, handleImportUploadError} from "../../controllers/ImportController";
@@ -54,6 +55,6 @@ router.get('/template/:origin', requireAuth, (req, res) => getImportController()
  * Example response (200): { "imported": 40, "skipped": 2, "failed": 1, "errors": [{ "row": 5, "title": "...", "reason": "..." }] }
  * Responses: 400 { "error": "No CSV file provided" } / missing or unsupported `origin` / invalid CSV.
  */
-router.post('/library', requireAuth, requireVaultPermission("canEditCatalog"), uploadCsv, handleImportUploadError, (req: Request, res: Response) => getImportController().importLibrary(req, res));
+router.post('/library', requireAuth, audited("library.import", {category: "file", details: (req) => ({origin: String(req.body?.origin ?? "").slice(0, 30)})}), requireVaultPermission("canEditCatalog"), uploadCsv, handleImportUploadError, (req: Request, res: Response) => getImportController().importLibrary(req, res));
 
 export default router;

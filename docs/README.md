@@ -15,6 +15,9 @@ there.
   (`activity_log`), and how a dying session surfaces on the client.
 - **[DEPLOYMENT.md](DEPLOYMENT.md)** - self-hosting: local-only, behind your
   own reverse proxy, behind Cloudflare Tunnel, or the one-click Unraid template.
+- **[LOGGING.md](LOGGING.md)** - the structured JSON server log: what is logged (sign-ins, every admin
+  action, rate limiting, errors), the record format, rotation, and connecting it to Wazuh with the ready-made
+  rules in [`tools/wazuh/`](../tools/wazuh).
 - **[ADMIN.md](ADMIN.md)** - the optional admin portal, with a screenshot of every
   page: turning it on, editing settings without env vars, accounts, vaults, plans,
   security, logs, GDPR data requests, data retention, compliance (ISO/IEC 27001),

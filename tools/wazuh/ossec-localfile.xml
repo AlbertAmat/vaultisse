@@ -1,0 +1,11 @@
+<!--
+  Add inside <ossec_config> of the Wazuh AGENT running on the host that runs Vaultisse
+  (/var/ossec/etc/ossec.conf on Linux), then restart the agent.
+
+  Adjust <location> to where the app-logs volume lives on the host. See docs/LOGGING.md.
+-->
+<localfile>
+  <log_format>json</log_format>
+  <location>/srv/vaultisse/logs/bookStorage.log</location>
+  <label key="application">vaultisse</label>
+</localfile>

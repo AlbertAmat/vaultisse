@@ -12,6 +12,7 @@
 import {Router} from 'express';
 import {appService} from "../AppService";
 import {requireAuth} from "../middlewares/AuthMiddleware";
+import {audited, intParam} from "../middlewares/ActivityAuditMiddleware";
 import {VaultController} from "../controllers/VaultController";
 import {lazy} from "./lazySingleton";
 
@@ -65,7 +66,7 @@ router.get('/invite/:uuid', requireAuth, (req, res) => getVaultController().prev
  * Example response (200): { "id": 1, "name": "Jane's library", "description": null }
  * Responses: 200 success | 404 { "error": "Invitation not found" } | 409 { "error": "Already a member of this vault" }.
  */
-router.post('/join/:uuid', requireAuth, (req, res) => getVaultController().join(req, res));
+router.post('/join/:uuid', requireAuth, audited("vault.join"), (req, res) => getVaultController().join(req, res));
 
 /**
  * GET /vault/:id
@@ -91,7 +92,7 @@ router.get('/:id', requireAuth, (req, res) => getVaultController().get(req, res)
  * Example response (200): { "id": 1, "name": "Jane's library", "description": null }
  * Responses: 200 success | 400 { "error": "Vault name is required" }.
  */
-router.post('', requireAuth, (req, res) => getVaultController().create(req, res));
+router.post('', requireAuth, audited("vault.create"), (req, res) => getVaultController().create(req, res));
 
 /**
  * PUT /vault/:id
@@ -104,7 +105,7 @@ router.post('', requireAuth, (req, res) => getVaultController().create(req, res)
  * Example response (200): { "id": 1, "name": "New name", "description": "New description" }
  * Responses: 200 success | 400 { "error": "Vault name is required" } | 403 { "error": "..." } | 404 { "error": "Vault not found" }.
  */
-router.put('/:id', requireAuth, (req, res) => getVaultController().update(req, res));
+router.put('/:id', requireAuth, audited("vault.update", {entity: (req) => ({type: "vault", id: intParam(req.params.id)})}), (req, res) => getVaultController().update(req, res));
 
 /**
  * DELETE /vault/:id
@@ -123,7 +124,7 @@ router.put('/:id', requireAuth, (req, res) => getVaultController().update(req, r
  *            409 { "error": "Vault still has content and can't be deleted" } (no transferToVaultId given) |
  *            409 { "error": "Both vaults have a book with the same ISBN (...) - resolve the duplicate before merging" }.
  */
-router.delete('/:id', requireAuth, (req, res) => getVaultController().remove(req, res));
+router.delete('/:id', requireAuth, audited("vault.delete", {entity: (req) => ({type: "vault", id: intParam(req.params.id)})}), (req, res) => getVaultController().remove(req, res));
 
 /**
  * PUT /vault/:id/active
@@ -163,7 +164,7 @@ router.get('/:id/members', requireAuth, (req, res) => getVaultController().membe
  * Example response (200): { "message": "Member updated successfully" }
  * Responses: 200 success | 400 { "error": "..." } | 403 { "error": "..." } | 404 { "error": "..." }.
  */
-router.put('/:id/members/:userId', requireAuth, (req, res) => getVaultController().updateMember(req, res));
+router.put('/:id/members/:userId', requireAuth, audited("vault.member_update", {entity: (req) => ({type: "vault", id: intParam(req.params.id)}), details: (req) => ({targetUserId: intParam(req.params.userId), role: req.body?.role, status: req.body?.status})}), (req, res) => getVaultController().updateMember(req, res));
 
 /**
  * DELETE /vault/:id/members/:userId
@@ -176,7 +177,7 @@ router.put('/:id/members/:userId', requireAuth, (req, res) => getVaultController
  * Example response (200): { "message": "Member removed successfully" }
  * Responses: 200 success | 400 { "error": "..." } | 403 { "error": "..." } | 404 { "error": "Vault not found" }.
  */
-router.delete('/:id/members/:userId', requireAuth, (req, res) => getVaultController().removeMember(req, res));
+router.delete('/:id/members/:userId', requireAuth, audited("vault.member_remove", {entity: (req) => ({type: "vault", id: intParam(req.params.id)}), details: (req) => ({targetUserId: intParam(req.params.userId)})}), (req, res) => getVaultController().removeMember(req, res));
 
 /**
  * PUT /vault/:id/sso-groups
@@ -191,6 +192,6 @@ router.delete('/:id/members/:userId', requireAuth, (req, res) => getVaultControl
  * Example response (200): { "message": "SSO groups updated successfully" }
  * Responses: 200 success | 400 { "error": "..." } | 403 { "error": "..." } | 404 { "error": "..." }.
  */
-router.put('/:id/sso-groups', requireAuth, (req, res) => getVaultController().setSsoGroups(req, res));
+router.put('/:id/sso-groups', requireAuth, audited("vault.sso_groups_update", {entity: (req) => ({type: "vault", id: intParam(req.params.id)})}), (req, res) => getVaultController().setSsoGroups(req, res));
 
 export default router;

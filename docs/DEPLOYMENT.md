@@ -411,7 +411,8 @@ real `JWT_SECRET` — every other production hardening step above still applies.
   `curl http://<host>:<port>/api/rest/app/version` (adjust for your setup — through
   your proxy/tunnel URL if the port isn't published).
 - **Logs**: `docker compose logs -f app`, or the `app-logs` volume, which holds
-  `bookStorage.log` as written by the app itself.
+  `bookStorage.log` as written by the app itself: JSON lines, rotated by size. To ship them to a SIEM such
+  as Wazuh, see [LOGGING.md](LOGGING.md).
 - **Backups**: everything that matters lives in the `db-data` volume. Either back up
   the volume directly or run `docker compose exec db pg_dump -U <DB_USER> <DB_NAME>`
   on a schedule.

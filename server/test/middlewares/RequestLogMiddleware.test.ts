@@ -25,9 +25,16 @@ describe("failed requests are written to the server log", () => {
         const log = await readLog();
         const line = log.split("\n").reverse().find((l) => l.includes("PUT /api/rest/vault/999999999"));
         expect(line).toBeDefined();
-        expect(line).toContain("[WARN]");
-        expect(line).toContain(`-> ${res.status}`);
-        expect(line).toMatch(/user=\d+/);
+        // The log is JSON lines by default; the human-readable message is still in `message`.
+        const record = JSON.parse(line as string);
+        expect(record.log.level).toBe("warn");
+        expect(record.message).toContain(`-> ${res.status}`);
+        expect(record.message).toMatch(/user=\d+/);
+        expect(record.event).toMatchObject({dataset: "vaultisse.http", action: "request", outcome: "failure"});
+        expect(record.http.response.status_code).toBe(res.status);
+        expect(record.url.path).toBe("/api/rest/vault/999999999");
+        expect(record.user.type).toBe("user");
+        expect(record.srcip).toEqual(expect.any(String));
         expect(log).not.toContain(marker);
     });
 });

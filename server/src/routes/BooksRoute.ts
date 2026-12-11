@@ -19,6 +19,7 @@
  * for the external ISBN lookup) for the actual request handling, business
  * rules, and SQL/external-API access respectively.
  */
+import {audited, intParam} from "../middlewares/ActivityAuditMiddleware";
 import {Request, Response, Router} from 'express';
 import {appService} from "../AppService";
 import {requireAuth} from "../middlewares/AuthMiddleware";
@@ -112,7 +113,7 @@ router.put('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, 
  */
 router.put('/:id/reading-status', requireAuth, (req, res) => getBookController().setReadingStatus(req, res));
 
-router.delete('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getBookController().remove(req, res));
+router.delete('/:id', requireAuth, audited("book.delete", {entity: (req) => ({type: "book", id: intParam(req.params.id)})}), requireVaultPermission("canEditCatalog"), (req, res) => getBookController().remove(req, res));
 
 /**
  * POST /book/:id/image
@@ -149,7 +150,7 @@ router.post('/:id/cover/find', requireAuth, requireVaultPermission("canEditCatal
  * Example response (200): { "id": 1, "file_type": "epub", "file_name": "hobbit.epub", "file_size": 512000, "date_created": "2026-01-05T10:00:00.000Z" }
  * Responses: 400 file content doesn't match a valid EPUB/PDF/Kindle file | 404 "Book not found" | 413 file too large.
  */
-router.post('/:id/file', requireAuth, requireVaultPermission("canEditCatalog"), fileUpload.single("file"), handleEbookUploadError, (req: Request, res: Response) => getBookController().uploadFile(req, res));
+router.post('/:id/file', requireAuth, audited("ebook.upload", {category: "file", entity: (req) => ({type: "book", id: intParam(req.params.id)})}), requireVaultPermission("canEditCatalog"), fileUpload.single("file"), handleEbookUploadError, (req: Request, res: Response) => getBookController().uploadFile(req, res));
 
 /**
  * GET /book/:id/file/:fileId/download
@@ -161,7 +162,7 @@ router.post('/:id/file', requireAuth, requireVaultPermission("canEditCatalog"), 
  * Response (200): the raw file bytes, with `Content-Type`/`Content-Disposition` headers set for download.
  * Responses: 404 "File not found".
  */
-router.get('/:id/file/:fileId/download', requireAuth, (req, res) => getBookController().downloadFile(req, res));
+router.get('/:id/file/:fileId/download', requireAuth, audited("ebook.download", {category: "file", entity: (req) => ({type: "book_file", id: intParam(req.params.fileId), label: `book ${intParam(req.params.id) ?? "?"}`})}), (req, res) => getBookController().downloadFile(req, res));
 
 /**
  * DELETE /book/:id/file/:fileId
@@ -172,7 +173,7 @@ router.get('/:id/file/:fileId/download', requireAuth, (req, res) => getBookContr
  *
  * Example response (200): true
  */
-router.delete('/:id/file/:fileId', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getBookController().deleteFile(req, res));
+router.delete('/:id/file/:fileId', requireAuth, audited("ebook.delete", {category: "file", entity: (req) => ({type: "book_file", id: intParam(req.params.fileId), label: `book ${intParam(req.params.id) ?? "?"}`})}), requireVaultPermission("canEditCatalog"), (req, res) => getBookController().deleteFile(req, res));
 
 /**
  * POST /book

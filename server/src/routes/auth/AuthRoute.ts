@@ -26,6 +26,7 @@ import rateLimit from "express-rate-limit";
 import {rateLimited} from "../../middlewares/RateLimitHandler";
 import {appService} from "../../AppService";
 import {requireAuth, requireAuthPage} from "../../middlewares/AuthMiddleware";
+import {audited} from "../../middlewares/ActivityAuditMiddleware";
 import {AuthController, clientDistPath} from "../../controllers/AuthController";
 import {lazy} from "../lazySingleton";
 
@@ -233,7 +234,7 @@ router.get("/register", (req, res) => getAuthController().showRegister(req, res)
  *            AuthService.register) | 403 registration disabled
  *            (REGISTRATION_ENABLED=false) | 500 server error.
  */
-router.post("/register", authLimiter, (req, res) => getAuthController().register(req, res));
+router.post("/register", authLimiter, audited("account.register"), (req, res) => getAuthController().register(req, res));
 
 // Its own bucket, so asking for a new link doesn't use up login attempts.
 const verifyLimiter = rateLimit({
@@ -259,7 +260,7 @@ router.get("/verify-email", (req, res) => getAuthController().showVerifyEmail(re
  * the single-use token is the proof. Body: { "token": "..." }
  * Responses: 200 verified | 400 invalid/used/expired link | 429 rate limited.
  */
-router.post("/verify-email", verifyLimiter, (req, res) => getAuthController().verifyEmail(req, res));
+router.post("/verify-email", verifyLimiter, audited("account.email_verify"), (req, res) => getAuthController().verifyEmail(req, res));
 
 /**
  * POST /verify-email/resend

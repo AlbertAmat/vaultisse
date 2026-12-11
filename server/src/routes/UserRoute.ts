@@ -13,6 +13,7 @@
 import {Request, Response, Router} from 'express';
 import {appService} from "../AppService";
 import {requireAuth} from "../middlewares/AuthMiddleware";
+import {audited, intParam} from "../middlewares/ActivityAuditMiddleware";
 import multer from "multer";
 import rateLimit from "express-rate-limit";
 import {rateLimited} from "../middlewares/RateLimitHandler";
@@ -74,14 +75,14 @@ router.get("/opds", requireAuth, (req, res) => getOpdsController().status(req, r
  * The token is returned only here and never stored in clear.
  * Example response (200): { "token": "<64 hex chars>", "path": "/opds/<64 hex chars>" }
  */
-router.post("/opds", requireAuth, (req, res) => getOpdsController().createToken(req, res));
+router.post("/opds", requireAuth, audited("opds.token_create"), (req, res) => getOpdsController().createToken(req, res));
 
 /**
  * DELETE /user/opds
  * ------------------
  * Disables the caller's OPDS feed. Auth: required. Example response (200): { "enabled": false }
  */
-router.delete("/opds", requireAuth, (req, res) => getOpdsController().revokeToken(req, res));
+router.delete("/opds", requireAuth, audited("opds.token_revoke"), (req, res) => getOpdsController().revokeToken(req, res));
 
 /**
  * POST /user/image
@@ -119,7 +120,7 @@ router.delete("/image", requireAuth, (req, res) => getUserController().removeIma
  *
  * Example response (200): { "message": "User updated successfully" }
  */
-router.put("", requireAuth, (req, res) => getUserController().updateProfile(req, res));
+router.put("", requireAuth, audited("account.profile_update", {details: (req) => ({fields: Object.keys(req.body ?? {}).filter((k) => ["name", "email", "language", "region"].includes(k))})}), (req, res) => getUserController().updateProfile(req, res));
 
 /**
  * PATCH /user/theme
@@ -161,7 +162,7 @@ router.patch("/sidebar-rail", requireAuth, (req, res) => getUserController().upd
  * Response: 302 redirect to `/login` on success.
  * Responses: 400 { "message": "Missing password" } | 401 { "message": "Invalid password." }.
  */
-router.delete("", requireAuth, passwordChangeLimiter, (req, res) => getUserController().deleteAccount(req, res));
+router.delete("", requireAuth, passwordChangeLimiter, audited("account.delete"), (req, res) => getUserController().deleteAccount(req, res));
 
 /**
  * POST /user/password
@@ -211,7 +212,7 @@ router.get("/sessions", requireAuth, (req, res) => getUserController().listSessi
  * Example response (200): { "message": "Session revoked successfully" }
  * Responses: 200 success | 400 { "error": "Invalid session id" } | 404 { "error": "Session not found" }.
  */
-router.delete("/sessions/:id", requireAuth, (req, res) => getUserController().revokeSession(req, res));
+router.delete("/sessions/:id", requireAuth, audited("account.session_revoke", {entity: (req) => ({type: "session", id: intParam(req.params.id)})}), (req, res) => getUserController().revokeSession(req, res));
 
 /**
  * GET /user/activity
@@ -279,7 +280,7 @@ router.post("/2fa/setup", requireAuth, (req, res) => getUserController().setupTw
  * (shown to the user exactly once - only hashes are stored).
  * Responses: 200 success | 400 { "message": "..." } (no pending setup) | 401 { "message": "Invalid verification code." }.
  */
-router.post("/2fa/enable", requireAuth, twoFaLimiter, (req: Request, res) => getUserController().enableTwoFactor(req, res));
+router.post("/2fa/enable", requireAuth, twoFaLimiter, audited("account.2fa_enable"), (req: Request, res) => getUserController().enableTwoFactor(req, res));
 
 /**
  * POST /user/2fa/disable
@@ -293,6 +294,6 @@ router.post("/2fa/enable", requireAuth, twoFaLimiter, (req: Request, res) => get
  * Example response (200): { "success": true, "message": "Two-factor authentication disabled" }
  * Responses: 200 success | 401 { "message": "Invalid password." }.
  */
-router.post("/2fa/disable", requireAuth, passwordChangeLimiter, (req, res) => getUserController().disableTwoFactor(req, res));
+router.post("/2fa/disable", requireAuth, passwordChangeLimiter, audited("account.2fa_disable"), (req, res) => getUserController().disableTwoFactor(req, res));
 
 export default router;

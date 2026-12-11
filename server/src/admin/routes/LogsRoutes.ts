@@ -13,6 +13,7 @@ import {Router} from "express";
 import {Pool} from "pg";
 import {ValidationError} from "../../errors/DomainError";
 import {appService} from "../../AppService";
+import {toDisplayLine} from "../../utils/Logger";
 import {handle, paging, text} from "../http";
 import {requireSuperadmin} from "../middleware";
 import {MailLogRepository} from "../repositories/MailLogRepository";
@@ -70,7 +71,8 @@ export function logsRoutes(pool: Pool, audit: AdminAuditService): Router {
             throw new ValidationError("Unknown level.");
         }
         const query = text(req.query.q)?.toLowerCase();
-        const all = await readTail(appService.getLogger().getLogFilePath());
+        // The file may be JSON lines (LOG_FORMAT=json); the viewer shows and filters them in the readable form.
+        const all = (await readTail(appService.getLogger().getLogFilePath())).map(toDisplayLine);
         const filtered = all.filter((line) => (!level || line.includes(`[${level}]`)) && (!query || line.toLowerCase().includes(query)));
         res.json({lines: filtered.slice(-lines), scannedLines: all.length});
     }));

@@ -9,6 +9,7 @@
 import {Request} from "express";
 import {Pool} from "pg";
 import {Logger} from "../../utils/Logger";
+import {logEvent} from "../../utils/EventLog";
 import {SecurityEventType, SecurityRepository} from "../repositories/SecurityRepository";
 
 interface Pending {
@@ -53,7 +54,27 @@ export class SecurityEventService {
      * @param req The request it happened on.
      * @param detail Short extra context (e.g. which limiter).
      */
-    public record(type: SecurityEventType, req: {ip?: string; headers?: Request["headers"]; originalUrl?: string}, detail?: string): void {
+    public record(type: SecurityEventType, req: {ip?: string; method?: string; headers?: Request["headers"]; originalUrl?: string; res?: {locals?: Record<string, unknown>}}, detail?: string): void {
+        // Failed logins are already logged where they are audited (vaultisse.auth / vaultisse.admin); only the
+        // events nothing else writes are logged here, so a SIEM doesn't count one attack twice. Logged even
+        // while the admin portal is off: a SIEM wants these whether or not anyone reads the portal's page.
+        if (type === "rate_limited" || type === "blocked_ip_hit") {
+            // Tells the request logger this response is already in the log, so it isn't written twice.
+            if (req.res?.locals) {
+                req.res.locals.eventLogged = true;
+            }
+            logEvent({
+                dataset: "vaultisse.security",
+                component: detail?.startsWith("admin") ? "admin" : "api",
+                action: type,
+                outcome: "failure",
+                reason: detail,
+                message: type === "rate_limited" ? `Request refused by the ${detail ?? "request"} rate limiter ip=${req.ip ?? "-"}` : `Request from a blocked address refused ip=${req.ip ?? "-"}`,
+                ip: req.ip,
+                http: {method: req.method ?? "-", path: req.originalUrl ? req.originalUrl.split("?")[0] : "-", status: type === "rate_limited" ? 429 : 403,
+                    userAgent: typeof req.headers?.["user-agent"] === "string" ? req.headers["user-agent"] : undefined},
+            });
+        }
         if (!this.enabled) {
             return;
         }

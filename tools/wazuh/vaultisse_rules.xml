@@ -1,0 +1,359 @@
+<!--
+  Wazuh rules for Vaultisse's structured (JSON) server log.   See docs/LOGGING.md for the field reference.
+
+  Install on the Wazuh MANAGER:
+      cp vaultisse_rules.xml /var/ossec/etc/rules/vaultisse_rules.xml
+      chown wazuh:wazuh /var/ossec/etc/rules/vaultisse_rules.xml   # (ossec:ossec on Wazuh < 4.3)
+      /var/ossec/bin/wazuh-analysisd -t && systemctl restart wazuh-manager
+
+  Nothing needs a custom decoder: the log is JSON, which Wazuh's built-in JSON decoder understands, and every
+  field below is read from it. Rule ids 100100-100199 are used; change them if they clash with your own rules.
+
+  The Vaultisse records carry a top-level "srcip", which is what makes <same_source_ip/> and active response work.
+
+  Counting note: one failed sign-in is ONE record (dataset vaultisse.auth). Rate-limit hits and blocked addresses
+  are their own records (vaultisse.security) and are not also logged as HTTP errors, so the frequency rules below
+  don't count one attack twice.
+-->
+<group name="vaultisse,">
+
+  <!-- ===== Parent: every Vaultisse record ===== -->
+  <rule id="100100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="service.name">^vaultisse$</field>
+    <description>Vaultisse: log record.</description>
+  </rule>
+
+  <!-- ===== User sign-ins (event.dataset = vaultisse.auth) ===== -->
+  <rule id="100110" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.auth$</field>
+    <field name="event.action">^login$</field>
+    <description>Vaultisse: user signed in.</description>
+    <group>authentication_success,</group>
+  </rule>
+
+  <rule id="100111" level="5">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.auth$</field>
+    <field name="event.action">^login_failed$</field>
+    <description>Vaultisse: user sign-in failed.</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100112" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100111</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: repeated failed sign-ins from one address (brute force or password spraying).</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100113" level="8">
+    <if_sid>100111</if_sid>
+    <field name="event.reason">locked</field>
+    <description>Vaultisse: sign-in refused because the account is locked after too many failures.</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100114" level="5">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.auth$</field>
+    <field name="event.action">^password_changed$</field>
+    <description>Vaultisse: user changed their password.</description>
+    <group>account_changed,</group>
+  </rule>
+
+  <rule id="100115" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.auth$</field>
+    <field name="event.action">^logout$</field>
+    <description>Vaultisse: user signed out.</description>
+  </rule>
+
+  <!-- ===== Admin portal (event.dataset = vaultisse.admin: the admin audit trail) ===== -->
+  <rule id="100130" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.admin$</field>
+    <description>Vaultisse admin portal: action recorded in the audit trail.</description>
+  </rule>
+
+  <rule id="100131" level="5">
+    <if_sid>100130</if_sid>
+    <field name="event.action">^auth.login$</field>
+    <description>Vaultisse admin portal: administrator signed in.</description>
+    <group>authentication_success,</group>
+  </rule>
+
+  <rule id="100132" level="8">
+    <if_sid>100130</if_sid>
+    <field name="event.action">^auth.login_failed$</field>
+    <description>Vaultisse admin portal: administrator sign-in failed.</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100133" level="12" frequency="3" timeframe="300">
+    <if_matched_sid>100132</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse admin portal: repeated failed administrator sign-ins from one address.</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100134" level="10">
+    <if_sid>100130</if_sid>
+    <field name="event.action">^admin.login_new_country$</field>
+    <description>Vaultisse admin portal: administrator signed in from a country not seen before.</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <rule id="100135" level="8">
+    <if_sid>100130</if_sid>
+    <field name="event.action" type="pcre2">^(admin\.(create|update|delete)|auth\.two_factor_enabled|settings\.(update|reset_all)|webhook\.(create|update|delete)|retention\.purge|vault\.(delete|clear|transfer)|user\.(delete|merge|change_email)|data_request\.(erase|export))$</field>
+    <description>Vaultisse admin portal: sensitive administrative change ($(event.action)).</description>
+    <group>config_changed,</group>
+  </rule>
+
+  <rule id="100136" level="7">
+    <if_sid>100130</if_sid>
+    <field name="event.action" type="pcre2">^security\.(block_ip|unblock_ip|auto_block|clear_lockout|revoke_session)$</field>
+    <description>Vaultisse admin portal: security control changed ($(event.action)).</description>
+  </rule>
+
+  <!-- ===== Rate limiting and blocked addresses (event.dataset = vaultisse.security) ===== -->
+  <rule id="100150" level="6">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.security$</field>
+    <field name="event.action">^rate_limited$</field>
+    <description>Vaultisse: request refused by a rate limiter ($(event.reason)).</description>
+    <group>web,</group>
+  </rule>
+
+  <rule id="100151" level="10" frequency="15" timeframe="60">
+    <if_matched_sid>100150</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: one address keeps hitting the rate limiters (flooding or automated attack).</description>
+    <mitre><id>T1499</id></mitre>
+    <group>web_scan,</group>
+  </rule>
+
+  <rule id="100152" level="6">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.security$</field>
+    <field name="event.action">^blocked_ip_hit$</field>
+    <description>Vaultisse: request from a blocked address refused.</description>
+  </rule>
+
+  <rule id="100153" level="9" frequency="10" timeframe="60">
+    <if_matched_sid>100152</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: a blocked address keeps coming back.</description>
+  </rule>
+
+  <!-- ===== HTTP requests (event.dataset = vaultisse.http) =====
+       Error responses are always logged; successful ones only with LOG_ACCESS=true. -->
+  <rule id="100160" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.http$</field>
+    <description>Vaultisse: HTTP request.</description>
+    <group>web,</group>
+  </rule>
+
+  <rule id="100161" level="4">
+    <if_sid>100160</if_sid>
+    <field name="http.response.status_code" type="pcre2">^(401|403)$</field>
+    <description>Vaultisse: request refused ($(http.response.status_code)) on $(url.path).</description>
+    <group>web,authentication_failed,</group>
+  </rule>
+
+  <rule id="100162" level="10" frequency="20" timeframe="60">
+    <if_matched_sid>100161</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: many refused requests from one address (probing for access).</description>
+    <mitre><id>T1190</id></mitre>
+    <group>web_scan,</group>
+  </rule>
+
+  <rule id="100163" level="3">
+    <if_sid>100160</if_sid>
+    <field name="http.response.status_code">^404$</field>
+    <description>Vaultisse: request for a path that does not exist.</description>
+    <group>web,</group>
+  </rule>
+
+  <rule id="100164" level="9" frequency="30" timeframe="60">
+    <if_matched_sid>100163</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: many requests for missing paths from one address (scanner).</description>
+    <mitre><id>T1595</id></mitre>
+    <group>web_scan,</group>
+  </rule>
+
+  <rule id="100165" level="7">
+    <if_sid>100160</if_sid>
+    <field name="http.response.status_code">^5\d\d$</field>
+    <description>Vaultisse: server error ($(http.response.status_code)) on $(url.path).</description>
+    <group>web,</group>
+  </rule>
+
+  <!-- Nobody but the administrators has a reason to be refused on the admin portal. -->
+  <rule id="100166" level="8">
+    <if_sid>100161</if_sid>
+    <field name="component">^admin$</field>
+    <description>Vaultisse admin portal: request refused ($(http.response.status_code)) on $(url.path).</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+
+  <!-- ===== What signed-in users do (event.dataset = vaultisse.activity) ===== -->
+  <rule id="100170" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.activity$</field>
+    <description>Vaultisse: user activity ($(event.action)).</description>
+  </rule>
+
+  <!-- Refused or failed: e.g. opening a file or vault that is not theirs (probing other people's data). -->
+  <rule id="100171" level="5">
+    <if_sid>100170</if_sid>
+    <field name="event.outcome">^failure$</field>
+    <description>Vaultisse: user action refused or failed ($(event.action), $(event.reason)).</description>
+  </rule>
+
+  <rule id="100172" level="9" frequency="10" timeframe="60">
+    <if_matched_sid>100171</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: many refused user actions from one address (probing for other people's data).</description>
+    <mitre><id>T1190</id></mitre>
+    <group>web_scan,</group>
+  </rule>
+
+  <rule id="100173" level="3">
+    <if_sid>100170</if_sid>
+    <field name="event.action">^ebook.download$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Vaultisse: ebook file downloaded.</description>
+  </rule>
+
+  <rule id="100174" level="9" frequency="20" timeframe="300">
+    <if_matched_sid>100173</if_matched_sid>
+    <same_field>user.id</same_field>
+    <description>Vaultisse: one account downloaded many ebook files in a short time (possible data theft).</description>
+    <mitre><id>T1530</id></mitre>
+  </rule>
+
+  <rule id="100175" level="5">
+    <if_sid>100170</if_sid>
+    <field name="event.action">^library.import$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Vaultisse: library imported from a CSV file.</description>
+  </rule>
+
+  <rule id="100176" level="6">
+    <if_sid>100170</if_sid>
+    <field name="event.outcome">^success$</field>
+    <field name="event.action" type="pcre2">^(vault\.(delete|member_update|member_remove|sso_groups_update)|ebook\.(delete|upload))$</field>
+    <description>Vaultisse: sensitive vault or file change ($(event.action)).</description>
+    <group>config_changed,</group>
+  </rule>
+
+  <rule id="100177" level="3">
+    <if_sid>100170</if_sid>
+    <field name="event.action">^book.delete$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Vaultisse: book deleted.</description>
+  </rule>
+
+  <rule id="100178" level="10" frequency="15" timeframe="60">
+    <if_matched_sid>100177</if_matched_sid>
+    <same_field>user.id</same_field>
+    <description>Vaultisse: one account deleted many books in a minute (mass deletion).</description>
+    <mitre><id>T1485</id></mitre>
+  </rule>
+
+  <rule id="100179" level="8">
+    <if_sid>100170</if_sid>
+    <field name="event.action">^account.2fa_disable$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Vaultisse: a user turned two-factor authentication off.</description>
+    <mitre><id>T1556</id></mitre>
+  </rule>
+
+  <rule id="100180" level="6">
+    <if_sid>100170</if_sid>
+    <field name="event.action" type="pcre2">^account\.(delete|2fa_enable|session_revoke|email_verify)$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Vaultisse: account security change ($(event.action)).</description>
+    <group>account_changed,</group>
+  </rule>
+
+  <rule id="100181" level="3">
+    <if_sid>100170</if_sid>
+    <field name="event.action">^account.register$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Vaultisse: new account registered.</description>
+  </rule>
+
+  <rule id="100182" level="8" frequency="5" timeframe="300">
+    <if_matched_sid>100181</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: several accounts registered from one address (sign-up flood).</description>
+  </rule>
+
+  <rule id="100183" level="5">
+    <if_sid>100171</if_sid>
+    <field name="event.action">^vault.join$</field>
+    <description>Vaultisse: a vault invite link was refused (wrong or expired).</description>
+  </rule>
+
+  <rule id="100184" level="9" frequency="5" timeframe="120">
+    <if_matched_sid>100183</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse: repeated wrong vault invite links from one address (guessing invite codes).</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- ===== OPDS catalogue feed, protected only by the secret in its URL (event.dataset = vaultisse.opds) ===== -->
+  <rule id="100185" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.dataset">^vaultisse.opds$</field>
+    <description>Vaultisse OPDS: $(event.action).</description>
+  </rule>
+
+  <rule id="100186" level="6">
+    <if_sid>100185</if_sid>
+    <field name="event.action">^auth_failed$</field>
+    <description>Vaultisse OPDS: request with an unknown or revoked feed token.</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100187" level="10" frequency="10" timeframe="60">
+    <if_matched_sid>100186</if_matched_sid>
+    <same_source_ip />
+    <description>Vaultisse OPDS: many wrong feed tokens from one address (token guessing).</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100188" level="3">
+    <if_sid>100185</if_sid>
+    <field name="event.action">^download$</field>
+    <description>Vaultisse OPDS: file downloaded through the feed.</description>
+  </rule>
+
+  <rule id="100189" level="9" frequency="30" timeframe="300">
+    <if_matched_sid>100188</if_matched_sid>
+    <same_field>user.id</same_field>
+    <description>Vaultisse OPDS: one feed token downloaded many files in a short time (leaked token or scraping).</description>
+    <mitre><id>T1530</id></mitre>
+  </rule>
+
+  <!-- ===== The app itself (no event fields): errors and warnings from the server ===== -->
+  <rule id="100190" level="7">
+    <if_sid>100100</if_sid>
+    <field name="log.level">^error$</field>
+    <description>Vaultisse: server error logged ($(message)).</description>
+  </rule>
+
+</group>

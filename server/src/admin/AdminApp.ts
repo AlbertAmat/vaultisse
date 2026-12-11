@@ -19,6 +19,8 @@ import helmet from "helmet";
 import {Pool} from "pg";
 import {appService} from "../AppService";
 import {rateLimited} from "../middlewares/RateLimitHandler";
+import {requestLogger} from "../middlewares/RequestLogMiddleware";
+import {requestContext} from "../middlewares/RequestContextMiddleware";
 import {Logger} from "../utils/Logger";
 import {ADMIN_DIST_DIR} from "../utils/Paths";
 import {AdminConfig} from "./AdminConfig";
@@ -176,6 +178,9 @@ export class AdminApp {
         }
         app.disable("x-powered-by");
 
+        // First, so requests the allowlist or the blocklist turn away are logged too, with the same request id.
+        app.use(requestContext());
+        app.use(requestLogger("admin"));
         app.use(ipAllowlist(this.config));
         app.use((req, res, next) => appService.getBlockedIps().middleware(req, res, next));
 

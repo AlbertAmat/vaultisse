@@ -1,5 +1,6 @@
 /** Data access for `admin_audit_log`, which the database keeps append-only. */
 import {Pool} from "pg";
+import {logEvent} from "../../utils/EventLog";
 
 export interface AuditEntry {
     id: number;
@@ -33,6 +34,19 @@ export class AdminAuditRepository {
             [entry.adminId, entry.adminEmail, entry.action, entry.entityType ?? null, entry.entityId ?? null,
                 entry.entityLabel?.slice(0, 150) ?? null, entry.metadata ?? {}, entry.ip ?? null]
         );
+        // The table is the record; this copy leaves the host (SIEM). Only after the insert succeeded.
+        const failed = /fail|denied/.test(entry.action);
+        logEvent({
+            dataset: "vaultisse.admin",
+            component: "admin",
+            action: entry.action,
+            outcome: failed ? "failure" : "success",
+            message: `Admin ${failed ? "event" : "action"} ${entry.action} by ${entry.adminEmail ?? "system"} ip=${entry.ip ?? "-"}`,
+            ip: entry.ip,
+            user: {id: entry.adminId, name: entry.adminEmail, type: "admin"},
+            entity: {type: entry.entityType, id: entry.entityId, label: entry.entityLabel?.slice(0, 150)},
+            details: entry.metadata,
+        });
     }
 
     /**

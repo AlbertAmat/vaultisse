@@ -3,6 +3,8 @@ import {Request, Response} from "express";
 import {appService} from "../AppService";
 import {DomainError} from "../errors/DomainError";
 import {OpdsPrincipal, OpdsService} from "../services/OpdsService";
+import {logEvent} from "../utils/EventLog";
+import {safePath} from "../middlewares/RequestLogMiddleware";
 
 /** Thin HTTP<->service glue for the OPDS feed. Constructed once per process (see OpdsRoute.ts). */
 export class OpdsController {
@@ -20,6 +22,24 @@ export class OpdsController {
      */
     private async authenticate(req: Request, res: Response): Promise<OpdsPrincipal | null> {
         const principal = await new OpdsService(this.pool).resolve(String(req.params.token));
+        // The feed is protected only by the secret in its URL, so who uses it, from where, and every wrong guess
+        // is worth a record. The token itself is never logged (see safePath). Written here, so the generic request
+        // log skips this request.
+        res.locals.eventLogged = true;
+        const isDownload = /\/file\//.test(req.path);
+        logEvent({
+            dataset: "vaultisse.opds",
+            action: principal ? (isDownload ? "download" : "feed") : "auth_failed",
+            outcome: principal ? "success" : "failure",
+            reason: principal ? undefined : "unknown or revoked token",
+            message: principal
+                ? `OPDS ${isDownload ? "download" : "feed"} user=${principal.userId} vault=${principal.vaultId} ip=${req.ip}`
+                : `OPDS request with an unknown or revoked token ip=${req.ip}`,
+            ip: req.ip,
+            user: principal ? {id: principal.userId, type: "user"} : undefined,
+            entity: principal ? {type: "vault", id: principal.vaultId} : undefined,
+            http: {method: req.method, path: safePath(req), status: principal ? 200 : 401, userAgent: req.headers["user-agent"]},
+        });
         if (!principal) {
             res.status(401).send("Unauthorized");
             return null;

@@ -7,6 +7,14 @@
  */
 import {Pool, PoolClient} from "pg";
 import {ActivityAction} from "@vaultisse/types/user/ActivityAction";
+import {logEvent} from "../utils/EventLog";
+
+const DESCRIPTION: Record<string, string> = {
+    [ActivityAction.LOGIN]: "User signed in",
+    [ActivityAction.LOGIN_FAILED]: "User sign-in failed",
+    [ActivityAction.LOGOUT]: "User signed out",
+    [ActivityAction.PASSWORD_CHANGED]: "User changed their password",
+};
 
 export interface RecordActivityOptions {
     entityType?: string | null;
@@ -40,5 +48,29 @@ export class ActivityLogRepository {
              VALUES ($1, $2, $3, $4, $5)`,
             [actorId, action, options.entityType ?? null, options.entityId ?? null, options.metadata ?? {}]
         );
+        this.emit(actorId, action, options);
+    }
+
+    /**
+     * Copies the entry to the server log as a structured event, so a SIEM sees sign-ins without reading the database.
+     * The attempted username of a failed login is included (it is what spotting a spraying bot needs) unless
+     * `LOG_FAILED_USERNAMES=false`; it is cut short, and request bodies are never logged.
+     */
+    private emit(actorId: number | null, action: ActivityAction, options: RecordActivityOptions): void {
+        const {ip, attemptedUsername, reason, stage, ...rest} = options.metadata ?? {};
+        const failed = action === ActivityAction.LOGIN_FAILED;
+        const why = [stage ? `stage=${String(stage)}` : "", reason ? `reason=${String(reason)}` : ""].filter(Boolean).join(" ");
+        const showName = failed && typeof attemptedUsername === "string" && process.env.LOG_FAILED_USERNAMES !== "false";
+        logEvent({
+            dataset: "vaultisse.auth",
+            action,
+            outcome: failed ? "failure" : "success",
+            message: `${DESCRIPTION[action] ?? action}${why ? ` (${why})` : ""} user=${actorId ?? "-"} ip=${typeof ip === "string" ? ip : "-"}`,
+            reason: [stage, reason].filter(Boolean).join(": ") || undefined,
+            ip: typeof ip === "string" ? ip : null,
+            user: {id: actorId, name: showName ? (attemptedUsername as string).slice(0, 64) : undefined, type: "user"},
+            entity: {type: options.entityType, id: options.entityId},
+            details: rest,
+        });
     }
 }

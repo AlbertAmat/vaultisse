@@ -16,7 +16,9 @@ import helmet from "helmet"; // Middleware to set secure HTTP headers
 import rateLimit from "express-rate-limit";
 import path from "path"; // Middleware to limit repeated requests
 import {blockWritesInDemo} from "./middlewares/DemoModeMiddleware"; // Rejects writes when DEMO_MODE=true
-import {logFailedRequests} from "./middlewares/RequestLogMiddleware"; // Logs every 4xx/5xx response
+import {logFailedRequests} from "./middlewares/RequestLogMiddleware"; // Logs every 4xx/5xx response (and all requests with LOG_ACCESS=true)
+import {requestContext} from "./middlewares/RequestContextMiddleware"; // Request id + client context for every log record
+import {setEventLogger} from "./utils/EventLog"; // Structured security/audit events for a SIEM
 import {BookMetadataRepository} from "./repositories/BookMetadataRepository";
 import "./types/express"; // Request.sessionId/sessionKey ambient augmentation - imported for its side effect, see that file's comment
 import {runMigrations} from "./migrate";
@@ -278,6 +280,9 @@ export class AppService {
 
         this.m_adminConfig = readAdminConfig(process.env);
 
+        // First of all: gives the request an id (X-Request-Id) that every log record written while serving it carries.
+        this.m_app.use(requestContext());
+
         // Admin portal only: count requests for the security page and refuse blocked addresses.
         // Registered first so a blocked address costs as little as possible. Both are thin wrappers
         // because the services behind them are created below, once the pool and logger exist.
@@ -393,6 +398,7 @@ export class AppService {
 
         // Initialize logger
         this.m_logger       = new Logger(String(process.env.LOGGER_PATH));
+        setEventLogger(this.m_logger);
 
         this.m_mailService  = new MailService(null, this.m_logger);
 
