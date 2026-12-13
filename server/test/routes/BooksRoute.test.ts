@@ -25,7 +25,7 @@ describe("POST /book (manual create)", () => {
     it("rejects a duplicate ISBN for the same user", async () => {
         await user.agent.post("/api/rest/book").field("name", "Book One").field("isbn", "9780261102217");
         const res = await user.agent.post("/api/rest/book").field("name", "Book Two").field("isbn", "9780261102217");
-        expect(res.status).toBe(404);
+        expect(res.status).toBe(409);
     });
 
     it("allows the same ISBN across different users", async () => {

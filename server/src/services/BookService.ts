@@ -22,7 +22,7 @@ import {
     BookStockDetail,
     IsbnBookInput,
 } from "../types/book";
-import {NotAcceptableError, NotFoundError, ValidationError} from "../errors/DomainError";
+import {ConflictError, NotAcceptableError, NotFoundError, ValidationError} from "../errors/DomainError";
 
 // Hosts our ISBN metadata lookups (Google Books, Open Library, LibraryThing
 // covers) are allowed to point book cover images at.
@@ -306,9 +306,8 @@ export class BookService {
         if (fields.isbn) {
             const alreadyExists = await repo.isbnExists(fields.isbn, vaultId);
             if (alreadyExists) {
-                // NOTE: the original route used 404 for this, not 409 - preserved
-                // exactly even though it's a conflict, not a "not found".
-                throw new NotFoundError("Book with provided ISBN code already exist");
+                // Not a 404: clients read that as "no such book" (AppError.BOOK_NOT_FOUND) and show no error.
+                throw new ConflictError("A book with this ISBN code already exists");
             }
         }
 

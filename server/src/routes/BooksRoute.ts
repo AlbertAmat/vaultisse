@@ -183,7 +183,7 @@ router.delete('/:id/file/:fileId', requireAuth, audited("ebook.delete", {categor
  * Auth: required. Body: multipart/form-data, fields `name`, `description`, `isbn`, and an optional `image` file (PNG/JPEG, max 4MB).
  *
  * Example response (200): 42 (the new book's id)
- * Responses: 404 "Book with provided ISBN code already exist" | 413 file too large.
+ * Responses: 409 "A book with this ISBN code already exists" | 413 file too large.
  */
 router.post('', requireAuth, requireVaultPermission("canEditCatalog"), upload.single("image"), handleUploadError(maxCoverImageSizeMb), (req: Request, res: Response) => getBookController().create(req, res));
 
