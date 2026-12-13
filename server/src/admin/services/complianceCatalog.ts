@@ -79,6 +79,7 @@ export interface ControlDef {
     id: string;
     /** Short name of the control. */
     title: string;
+    /** Group of ISO 27001 Annex A the control belongs to. */
     area: "Organisational" | "People" | "Physical" | "Technological";
     /** What the control asks for, in one sentence. */
     summary: string;

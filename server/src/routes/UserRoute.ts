@@ -22,8 +22,19 @@ import {UserController} from "../controllers/UserController";
 import {OpdsController} from "../controllers/OpdsController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the account endpoints (profile, password, two-factor, sessions, OPDS token,
+ * ...); mounted at `/api/rest/user` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link UserController}, creating it on first use (see `lazy`).
+ */
 const getUserController = lazy(() => new UserController(appService.getDatabasePool()));
+/**
+ * Returns the shared {@link OpdsController}, used here to create and revoke the caller's OPDS
+ * token, creating it on first use.
+ */
 const getOpdsController = lazy(() => new OpdsController(appService.getDatabasePool()));
 
 // Strict limiter for the current-password check, same shape as the
@@ -47,7 +58,14 @@ const twoFaLimiter = rateLimit({
 
 // Multer setup - store in memory
 const storage = multer.memoryStorage();
+/**
+ * Largest profile image accepted, in megabytes.
+ */
 const maxProfileImageSizeMb = 2;
+/**
+ * Multer upload middleware for profile images: keeps the file in memory, limits its size to {@link
+ * maxProfileImageSizeMb} and accepts only PNG or JPEG.
+ */
 const upload = multer({
     storage,
     limits: {fileSize: maxProfileImageSizeMb * 1024 * 1024},
@@ -296,4 +314,7 @@ router.post("/2fa/enable", requireAuth, twoFaLimiter, audited("account.2fa_enabl
  */
 router.post("/2fa/disable", requireAuth, passwordChangeLimiter, audited("account.2fa_disable"), (req, res) => getUserController().disableTwoFactor(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

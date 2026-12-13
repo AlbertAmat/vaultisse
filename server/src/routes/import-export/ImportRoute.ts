@@ -27,7 +27,13 @@ import {requireVaultPermission} from "../../middlewares/VaultPermissionMiddlewar
 import {ImportController, uploadCsv, handleImportUploadError} from "../../controllers/ImportController";
 import {lazy} from "../lazySingleton";
 
+/**
+ * Express router of the book import endpoints; mounted at `/api/rest/import` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link ImportController}, creating it on first use (see `lazy`).
+ */
 const getImportController = lazy(() => new ImportController(appService.getDatabasePool()));
 
 /**
@@ -57,4 +63,7 @@ router.get('/template/:origin', requireAuth, (req, res) => getImportController()
  */
 router.post('/library', requireAuth, audited("library.import", {category: "file", details: (req) => ({origin: String(req.body?.origin ?? "").slice(0, 30)})}), requireVaultPermission("canEditCatalog"), uploadCsv, handleImportUploadError, (req: Request, res: Response) => getImportController().importLibrary(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

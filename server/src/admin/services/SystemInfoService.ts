@@ -14,6 +14,7 @@ export type DatabaseHealth = "ok" | "warning" | "down";
  * What the System page shows about the database.
  */
 export interface DatabaseInfo {
+    /** Overall state of the database. */
     status: DatabaseHealth;
     /** Why the status isn't "ok". */
     problems: string[];

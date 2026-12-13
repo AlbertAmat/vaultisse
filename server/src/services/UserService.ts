@@ -15,12 +15,17 @@ import {ConflictError, NotFoundError, UnauthorizedError, ValidationError} from "
 
 /** Thrown by changePassword when the new password fails a strength rule - carries the same `missing` list the original inline check returned. */
 export class WeakPasswordError extends ValidationError {
+    /** @param missing The strength rules the password breaks (e.g. "min length"), for the client to show. */
     public constructor(public readonly missing: string[]) {
         super("Password does not meet the requirements");
     }
 }
 
+/**
+ * The outcome of a successful password change.
+ */
 export interface PasswordChangeResult {
+    /** New session token; the old ones stop working because the token version was increased. */
     newToken: string;
 }
 

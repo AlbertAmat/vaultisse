@@ -16,7 +16,14 @@ import {audited, intParam} from "../middlewares/ActivityAuditMiddleware";
 import {VaultController} from "../controllers/VaultController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the vault endpoints (vaults, members, invitations, switching); mounted at
+ * `/api/rest/vault` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link VaultController}, creating it on first use (see `lazy`).
+ */
 const getVaultController = lazy(() => new VaultController(appService.getDatabasePool()));
 
 /**
@@ -194,4 +201,7 @@ router.delete('/:id/members/:userId', requireAuth, audited("vault.member_remove"
  */
 router.put('/:id/sso-groups', requireAuth, audited("vault.sso_groups_update", {entity: (req) => ({type: "vault", id: intParam(req.params.id)})}), (req, res) => getVaultController().setSsoGroups(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

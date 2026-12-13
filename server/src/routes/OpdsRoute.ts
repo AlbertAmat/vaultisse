@@ -15,7 +15,14 @@ import {appService} from "../AppService";
 import {OpdsController} from "../controllers/OpdsController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the OPDS feed; mounted at `/opds` directly (outside `/api/rest`), authenticated
+ * by the secret token in the URL.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link OpdsController}, creating it on first use (see `lazy`).
+ */
 const getOpdsController = lazy(() => new OpdsController(appService.getDatabasePool()));
 
 /** GET /opds/:token - root navigation feed (OPDS 1.2 Atom). 401 for an unknown token. */
@@ -36,4 +43,7 @@ router.get("/:token/v2/all", (req, res) => getOpdsController().allV2(req, res));
 /** GET /opds/:token/book/:id/file/:fileId - the raw ebook file. 404 if it isn't in the token owner's vault. */
 router.get("/:token/book/:id/file/:fileId", (req, res) => getOpdsController().download(req, res));
 
+/**
+ * The router, registered in `AppService`.
+ */
 export default router;

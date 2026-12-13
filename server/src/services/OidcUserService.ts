@@ -16,7 +16,12 @@ import {withTransaction} from "../repositories/withTransaction";
 import {VaultRoleCode} from "../types/vault";
 import {VaultUserStatus} from "@vaultisse/types/vault/IVaultUser";
 
+/**
+ * Thrown when an SSO login cannot be turned into a session (for example the matching account is
+ * disabled); the controller shows the user a generic SSO error.
+ */
 export class OidcUserError extends Error {
+    /** @param message Why the sign-in was refused. */
     public constructor(message: string) {
         super(message);
         this.name = "OidcUserError";

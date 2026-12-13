@@ -15,7 +15,14 @@ import {requireVaultPermission} from "../middlewares/VaultPermissionMiddleware";
 import {LocationController} from "../controllers/LocationController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the location (shelf, room, ...) endpoints; mounted at `/api/rest/location` by
+ * `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link LocationController}, creating it on first use (see `lazy`).
+ */
 const getLocationController = lazy(() => new LocationController(appService.getDatabasePool()));
 
 /**
@@ -100,4 +107,7 @@ router.put('/:id/default', requireAuth, requireVaultPermission("canEditCatalog")
  */
 router.delete('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getLocationController().remove(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

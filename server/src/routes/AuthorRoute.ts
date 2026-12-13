@@ -14,7 +14,13 @@ import {requireVaultPermission} from "../middlewares/VaultPermissionMiddleware";
 import {AuthorController} from "../controllers/AuthorController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the author endpoints; mounted at `/api/rest/author` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link AuthorController}, creating it on first use (see `lazy`).
+ */
 const getAuthorController = lazy(() => new AuthorController(appService.getDatabasePool()));
 
 /**
@@ -74,4 +80,7 @@ router.put('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, 
  */
 router.delete('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getAuthorController().remove(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

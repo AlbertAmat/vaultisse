@@ -34,7 +34,14 @@ import {
 } from "../controllers/BookController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the book catalog and book stock endpoints; mounted at `/api/rest/book` by
+ * `Routes.ts`.
+ */
 const router: Router = Router();
+/**
+ * Returns the shared {@link BookController}, creating it on first use (see `lazy`).
+ */
 const getBookController = lazy(() => new BookController(appService.getDatabasePool()));
 
 /**
@@ -114,6 +121,11 @@ router.put('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, 
  */
 router.put('/:id/reading-status', requireAuth, (req, res) => getBookController().setReadingStatus(req, res));
 
+/**
+ * `DELETE /book/:id` - Deletes a book of the active vault together with its copies, files and
+ * links. Auth: required, `canEditCatalog`. The deletion is recorded in the activity log
+ * (`book.delete`). Responds 404 when the book does not exist in the vault.
+ */
 router.delete('/:id', requireAuth, audited("book.delete", {entity: (req) => ({type: "book", id: intParam(req.params.id)})}), requireVaultPermission("canEditCatalog"), (req, res) => getBookController().remove(req, res));
 
 /**
@@ -284,4 +296,7 @@ router.get('/:bookCode/add/md', requireAuth, (req, res) => getBookController().g
  */
 router.post('/return', requireAuth, requireVaultPermission("canEditCatalog"), upload.single("image"), handleUploadError(maxCoverImageSizeMb), (req: Request, res: Response) => getBookController().bulkReturn(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

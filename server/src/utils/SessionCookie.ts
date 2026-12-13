@@ -15,10 +15,28 @@ import {CookieOptions, Response} from "express";
 
 /** Auth cookie option builders and set/clear helpers. A static-only utility class - stateless, no DB access, same treatment as BookMetadataRepository.ts. Kept in utils/ rather than folded into a service, since every method takes an Express `Response` directly and AuthMiddleware.ts (outside the repositories/services/controllers layers) depends on it too. */
 export class SessionCookie {
+    /**
+     * Name of the cookie that carries the session token.
+     */
     public static readonly SESSION_COOKIE = "token";
+    /**
+     * Name of the cookie that carries the half-authenticated state between the password step and
+     * the two-factor step.
+     */
     public static readonly PENDING_2FA_COOKIE = "pending_2fa_token";
+    /**
+     * Name of the cookie that carries the state of an SSO login while the user is at the identity
+     * provider.
+     */
     public static readonly OIDC_PENDING_COOKIE = "oidc_pending";
+    /**
+     * How long, in milliseconds, the SSO pending cookie lives (10 minutes), enough to sign in at
+     * the provider.
+     */
     public static readonly OIDC_PENDING_MAX_AGE_MS = 10 * 60 * 1000;
+    /**
+     * How long, in milliseconds, the two-factor pending cookie lives (5 minutes).
+     */
     private static readonly PENDING_2FA_MAX_AGE_MS = 5 * 60 * 1000;
 
     /** Static-only utility class, never instantiated. */

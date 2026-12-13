@@ -18,6 +18,10 @@ import LoansRoute from "./LoansRoute";
 import ImportRoute from "./import-export/ImportRoute";
 import VaultRoute from "./VaultRoute";
 
+/**
+ * The registry itself: path segment (with leading slash) mapped to the router mounted there under
+ * `/api/rest`.
+ */
 export const routes: Record<string, Router> = {
     "/app": AppRoute,
     "/dashboard": DashboardRoute,

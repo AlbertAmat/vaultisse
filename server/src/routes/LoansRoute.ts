@@ -17,7 +17,13 @@ import {requireVaultPermission} from "../middlewares/VaultPermissionMiddleware";
 import {LoanController} from "../controllers/LoanController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the loan endpoints; mounted at `/api/rest/loans` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link LoanController}, creating it on first use (see `lazy`).
+ */
 const getLoanController = lazy(() => new LoanController(appService.getDatabasePool()));
 
 /**
@@ -55,6 +61,10 @@ router.get('/mine', requireAuth, requireVaultPermission("canBorrow"), (req, res)
  */
 router.get('/mine/history', requireAuth, requireVaultPermission("canBorrow"), (req, res) => getLoanController().mineHistory(req, res));
 
+/**
+ * `GET /loans` - Lists the loans of the active vault (open and returned), for the librarian's loans
+ * page. Auth: required, `canEditCatalog`.
+ */
 router.get('', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getLoanController().list(req, res));
 
 /**
@@ -83,4 +93,7 @@ router.get('/available', requireAuth, requireVaultPermission("canEditCatalog"), 
  */
 router.get('/report', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getLoanController().report(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

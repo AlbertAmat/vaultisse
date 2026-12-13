@@ -22,9 +22,20 @@ import {CustomerCardController} from "../controllers/CustomerCardController";
 import {maxCoverImageSizeMb, upload} from "../controllers/BookController";
 import {handleUploadError} from "../middlewares/UploadErrorMiddleware";
 
+/**
+ * Express router of the customer (borrower), customer group and library card endpoints; mounted at
+ * `/api/rest/customer` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link CustomerController}, creating it on first use (see `lazy`).
+ */
 const getCustomerController = lazy(() => new CustomerController(appService.getDatabasePool()));
 
+/**
+ * Returns the shared {@link CustomerCardController} (library card design and printing), creating it
+ * on first use.
+ */
 const getCardController = lazy(() => new CustomerCardController(appService.getDatabasePool()));
 
 // Library cards. All require canEditCatalog, like the rest of this router.
@@ -209,4 +220,7 @@ router.post('/:id/add/books', requireAuth, requireVaultPermission("canEditCatalo
  */
 router.delete('/:id/book/:bookStockCode', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getCustomerController().returnBook(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

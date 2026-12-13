@@ -30,7 +30,14 @@ import {audited} from "../../middlewares/ActivityAuditMiddleware";
 import {AuthController, clientDistPath} from "../../controllers/AuthController";
 import {lazy} from "../lazySingleton";
 
+/**
+ * Express router of the unauthenticated entry points (login, registration, single sign-on, email
+ * verification) and of the page that serves the single-page app; mounted at `/` by `AppService`.
+ */
 const router = express.Router();
+/**
+ * Returns the shared {@link AuthController}, creating it on first use (see `lazy`).
+ */
 const getAuthController = lazy(() => new AuthController(appService.getDatabasePool()));
 
 // Stricter than the app-wide limiter in AppService: login/register are the
@@ -78,6 +85,10 @@ router.use("/app/assets", requireAuth, express.static(path.join(clientDistPath, 
  * elsewhere, since there's no SPA on screen yet to show that in).
  */
 router.get('/app', requireAuthPage, (req, res) => getAuthController().serveApp(req, res));
+/**
+ * `GET /app/*` - Serves the SPA shell for every client-side route below `/app`, so a hard refresh
+ * on a deep link works. Auth: required (redirects to `/login` on failure).
+ */
 router.get('/app/*', requireAuthPage, (req, res) => getAuthController().serveApp(req, res));
 
 /**
@@ -283,4 +294,7 @@ router.post("/verify-email/resend", verifyLimiter, (req, res) => getAuthControll
  */
 router.get("/logout", (req, res) => getAuthController().logout(req, res));
 
+/**
+ * The router, registered in `AppService`.
+ */
 export default router;

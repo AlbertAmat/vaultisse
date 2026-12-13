@@ -14,6 +14,7 @@ import {FileSignature} from "../utils/FileSignature";
 
 /** Longest label/value that still fits on a card (matches the column sizes). */
 const MAX_LABEL = 30;
+/** Longest value that still fits on a card (matches the column sizes). */
 const MAX_VALUE = 60;
 
 /** Business rules for library cards. Calls CustomerCardRepository and friends; throws DomainError subclasses for expected failures. */
@@ -100,6 +101,14 @@ export class CustomerCardService {
      * @throws ValidationError on a too-long field or a bad image.
      */
     public async saveSettings(vaultId: number, userId: number, body: Record<string, unknown>, background: Buffer | undefined, removeBackground: boolean) {
+        /**
+         * Reads one text field of the settings form.
+         *
+         * @param name Field to read.
+         * @param max Maximum length.
+         * @returns The trimmed text, or null when blank.
+         * @throws ValidationError When it is longer than the limit.
+         */
         const read = (name: keyof CardSettingsFields, max: number): string | null => {
             const value = typeof body[name] === "string" ? (body[name] as string).trim() : "";
             if (value.length > max) {

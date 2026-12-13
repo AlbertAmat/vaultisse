@@ -15,7 +15,15 @@ import {requireAuth} from "../middlewares/AuthMiddleware";
 import {AppController} from "../controllers/AppController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the application-level endpoints (version, policy, ...); mounted at
+ * `/api/rest/app` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link AppController}, creating it on first use (see `lazy`: the database pool
+ * does not exist yet when this module is loaded).
+ */
 const getAppController = lazy(() => new AppController(appService.getDatabasePool()));
 
 /**
@@ -65,4 +73,7 @@ router.get('/notice', (req, res) => {
  */
 router.get('/policy', requireAuth, (req, res) => getAppController().getPolicy(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

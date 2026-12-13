@@ -13,7 +13,14 @@ import {requireAuth} from "../middlewares/AuthMiddleware";
 import {DashboardController} from "../controllers/DashboardController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the dashboard statistics endpoint; mounted at `/api/rest/dashboard` by
+ * `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link DashboardController}, creating it on first use (see `lazy`).
+ */
 const getDashboardController = lazy(() => new DashboardController(appService.getDatabasePool()));
 
 /**
@@ -32,4 +39,7 @@ const getDashboardController = lazy(() => new DashboardController(appService.get
  */
 router.get('', requireAuth, (req, res) => getDashboardController().get(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

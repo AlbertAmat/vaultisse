@@ -11,12 +11,17 @@ export const OPDS_PAGE_SIZE = 50;
 
 /** The caller an OPDS token resolved to: the user and the vault the feed is scoped to. */
 export interface OpdsPrincipal {
+    /** Account the token belongs to. */
     userId: number;
+    /** The user's active vault, whose books the feed lists. */
     vaultId: number;
 }
 
 /** Business rules for the OPDS feed: token issuing/resolution and Atom (OPDS 1.2) document building. */
 export class OpdsService {
+    /**
+     * Content type of each ebook format, sent in the download links and answers.
+     */
     private static readonly MIME: Record<string, string> = {
         epub: "application/epub+zip",
         pdf: "application/pdf",
@@ -163,6 +168,11 @@ export class OpdsService {
     public async booksFeed(base: string, vaultId: number, search: string | null, page: number): Promise<string> {
         const {total, books} = await new OpdsRepository(this.pool).listDigitalBooks(vaultId, search, OPDS_PAGE_SIZE, (page - 1) * OPDS_PAGE_SIZE);
         const q = search ? `q=${encodeURIComponent(search)}&` : "";
+        /**
+         * Builds the link to a page of the feed, keeping the search text.
+         *
+         * @param p Page number.
+         */
         const href = (p: number) => `${base}/all?${q}page=${p}`;
         const links: string[] = [];
         const type = "application/atom+xml;profile=opds-catalog;kind=acquisition";
@@ -204,6 +214,11 @@ export class OpdsService {
         const {total, books} = await new OpdsRepository(this.pool).listDigitalBooks(vaultId, search, OPDS_PAGE_SIZE, (page - 1) * OPDS_PAGE_SIZE);
         const type = "application/opds+json";
         const q = search ? `q=${encodeURIComponent(search)}&` : "";
+        /**
+         * Builds the link to a page of the OPDS 2.0 feed, keeping the search text.
+         *
+         * @param p Page number.
+         */
         const href = (p: number) => `${base}/v2/all?${q}page=${p}`;
         const links: object[] = [
             {rel: "self", href: href(page), type},

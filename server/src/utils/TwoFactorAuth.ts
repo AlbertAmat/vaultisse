@@ -15,12 +15,19 @@ import {generateSecret as generateOtpSecret, generateURI, verify as verifyOtp} f
 import QRCode from "qrcode";
 import crypto from "crypto";
 
+/**
+ * Issuer name shown in the authenticator app next to the account.
+ */
 const ISSUER = "Vaultisse";
 
 /** Default TOTP time step (RFC 6238) - matches otplib's own default, never overridden elsewhere in this app. Used only to compute the absolute step number for replay protection below. */
 const TOTP_PERIOD_SECONDS = 30;
 
+/**
+ * Result of checking a one-time code.
+ */
 export interface TotpVerifyResult {
+    /** Whether the code is correct and has not been used before. */
     valid: boolean;
     /** Absolute TOTP time-step the code matched, present only when `valid` - see AuthRepository.setTotpLastUsedStep. */
     timeStep?: number;

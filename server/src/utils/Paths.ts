@@ -9,6 +9,10 @@
  */
 import * as path from "path";
 
+/**
+ * Whether the process runs from the bundled production build, which decides the folder layout of
+ * the paths below.
+ */
 const production = process.env.NODE_ENV === "production";
 
 /** `login.html`, `register.html` and the `app/` static folder. */

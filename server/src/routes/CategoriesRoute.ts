@@ -14,7 +14,13 @@ import {requireVaultPermission} from "../middlewares/VaultPermissionMiddleware";
 import {CategoryController} from "../controllers/CategoryController";
 import {lazy} from "./lazySingleton";
 
+/**
+ * Express router of the category endpoints; mounted at `/api/rest/category` by `Routes.ts`.
+ */
 const router = Router();
+/**
+ * Returns the shared {@link CategoryController}, creating it on first use (see `lazy`).
+ */
 const getCategoryController = lazy(() => new CategoryController(appService.getDatabasePool()));
 
 /**
@@ -63,4 +69,7 @@ router.put('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, 
  */
 router.delete('/:id', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getCategoryController().remove(req, res));
 
+/**
+ * The router, registered in `Routes.ts`.
+ */
 export default router;

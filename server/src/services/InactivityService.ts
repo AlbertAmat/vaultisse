@@ -12,6 +12,7 @@ import {UserService} from "./UserService";
 
 /** Resolved settings - see InactivityService.readConfig. */
 export interface InactivityConfig {
+    /** Days without activity after which an account is deleted; 0 switches the feature off. */
     inactivityDays: number;
     /** 0 deletes without warning. */
     noticeDays: number;

@@ -21,14 +21,26 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 
+/**
+ * Severity of a log line, from the most verbose to the most severe.
+ */
 export type LogLevel = "debug" | "info" | "warn" | "error";
+/**
+ * Output format of the log file: one JSON object per line (`json`) or readable text (`text`).
+ */
 export type LogFormat = "json" | "text";
 /** Extra structured fields merged into a JSON record (ignored in `text` format). */
 export type LogFields = Record<string, unknown>;
 
 /** Longest message written, so one huge stack trace can't blow past a shipper's line limit (Wazuh: 64 KB). */
 const MAX_MESSAGE_CHARS = 16000;
+/**
+ * Default size, in megabytes, at which the log file is rotated.
+ */
 const DEFAULT_MAX_SIZE_MB = 50;
+/**
+ * Default number of log files kept (the current one plus the rotated ones).
+ */
 const DEFAULT_MAX_FILES = 5;
 
 /**
@@ -59,6 +71,12 @@ export function toDisplayLine(line: string): string {
     }
 }
 
+/**
+ * File logger with size-based rotation. Writes one line per record, in order, to `bookStorage.log`
+ * inside the configured log folder; when the file grows past the limit it is renamed to `.1`, `.2`,
+ * ... and the oldest is dropped. Supports a JSON format (for log shippers) and a plain text format,
+ * and is configured from the environment (and live from the admin portal).
+ */
 export class Logger {
     /** Absolute, resolved path to the log directory. */
     private readonly logDir: string;
@@ -66,11 +84,30 @@ export class Logger {
     /** Absolute path to the log file (`<logDir>/bookStorage.log`). */
     private readonly logFilePath: string;
 
+    /**
+     * Current output format.
+     */
     private format: LogFormat = "json";
+    /**
+     * Size, in bytes, at which the file is rotated.
+     */
     private maxBytes = DEFAULT_MAX_SIZE_MB * 1024 * 1024;
+    /**
+     * How many files are kept, counting the current one.
+     */
     private maxFiles = DEFAULT_MAX_FILES;
+    /**
+     * Whether every HTTP request is logged (LOG_ACCESS).
+     */
     private accessLog = false;
+    /**
+     * Whether the name typed in a failed sign-in is logged (LOG_FAILED_USERNAMES); turn it off to
+     * keep typed passwords-in-the-username-field out of the logs.
+     */
     private failedUsernames = true;
+    /**
+     * Name of this machine, written to every JSON record.
+     */
     private readonly hostName = os.hostname();
     /** Bytes in the current log file, tracked so rotation needs no `stat` per line. */
     private size = 0;
@@ -176,6 +213,13 @@ export class Logger {
         this.size = incoming;
     }
 
+    /**
+     * Renames a file, ignoring the error when it does not exist (a rotation step for a file that
+     * was never created).
+     *
+     * @param from Current path.
+     * @param to New path.
+     */
     private async renameIfExists(from: string, to: string): Promise<void> {
         try {
             await fs.promises.rename(from, to);

@@ -18,6 +18,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 /** What a confirmed link did. */
 export interface VerificationResult {
+    /** Whether the link confirmed a new account (`registration`) or a changed address (`emailChange`). */
     kind: "registration" | "emailChange";
     /** The account still needs admin approval before it can log in. */
     requiresApproval: boolean;

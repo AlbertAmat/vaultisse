@@ -15,13 +15,21 @@ import type {Logger} from "./Logger";
 
 /** Content of the state file. */
 interface RunState {
+    /** When this run started (ISO timestamp). */
     startedAt: string;
+    /** When the heartbeat last refreshed the file (ISO timestamp); after a crash it shows when the process died. */
     lastSeenAt: string;
+    /** Resident memory at the last heartbeat, in megabytes. */
     memoryMb: number;
     /** Why the run ended; absent while running, and forever if the process was killed. */
     endedBy?: string;
 }
 
+/**
+ * Records how the process lives and dies: it keeps a small state file refreshed every minute, so at
+ * the next start the server can tell whether the previous run ended cleanly (and why) or was
+ * killed, and it shuts the servers down in an orderly way on `SIGTERM`/`SIGINT`.
+ */
 export class ProcessMonitor {
     /** How often the state file is refreshed. */
     private static readonly HEARTBEAT_MS = 60 * 1000;
@@ -29,9 +37,21 @@ export class ProcessMonitor {
     /** Time allowed for a clean shutdown; under the 10s Docker waits before killing the container. */
     private static readonly SHUTDOWN_TIMEOUT_MS = 8 * 1000;
 
+    /**
+     * Path of the state file, next to the log file.
+     */
     private readonly statePath: string;
+    /**
+     * Start time of this run (ISO timestamp), written to the state file.
+     */
     private readonly startedAt = new Date().toISOString();
+    /**
+     * Timer of the periodic state-file refresh; null while stopped.
+     */
     private heartbeat: NodeJS.Timeout | null = null;
+    /**
+     * True once a shutdown has begun, so signals that arrive meanwhile do not start a second one.
+     */
     private ending = false;
 
     /**

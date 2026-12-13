@@ -13,5 +13,6 @@ import {IBookBase} from "./IBookBase";
  * };
  */
 export interface IBookAddMd extends IBookBase {
+    /** The copies the book already has. */
     stocks: IBookStockBase[];
 }

@@ -10,6 +10,10 @@ import {BookRepository} from "../repositories/BookRepository";
 import {BookMetadataRepository} from "../repositories/BookMetadataRepository";
 import {BookEnrichmentRow} from "../types/book";
 
+/**
+ * How many books are looked up at the same time, to be fast without overloading the metadata
+ * providers.
+ */
 const ENRICH_CONCURRENCY = 3;
 
 /** Business logic for the deferred post-import metadata fill. Calls BookRepository/BookMetadataRepository. */

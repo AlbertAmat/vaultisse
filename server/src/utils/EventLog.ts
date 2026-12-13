@@ -28,21 +28,35 @@
 import {AsyncLocalStorage} from "async_hooks";
 import {Logger} from "./Logger";
 
+/**
+ * The source of an event, which also decides its ECS-style category (see {@link CATEGORY}):
+ * authentication, admin console, security monitoring, HTTP access, user activity or OPDS access.
+ */
 export type EventDataset = "vaultisse.auth" | "vaultisse.admin" | "vaultisse.security" | "vaultisse.http" | "vaultisse.activity" | "vaultisse.opds";
 
+/**
+ * A structured security/audit event as written to the server log.
+ */
 export interface LogEvent {
+    /** Which subsystem produced the event. */
     dataset: EventDataset;
     /** Dotted or snake_case action name. */
     action: string;
+    /** Whether the action worked or was refused. */
     outcome: "success" | "failure";
     /** One human-readable line. Keep personal data out of it: put it in the fields. */
     message: string;
+    /** Why it failed or was refused, in a few words. */
     reason?: string;
     /** Which server the event came from; defaults to `api`. */
     component?: "api" | "admin";
+    /** Client IP address the event came from. */
     ip?: string | null;
+    /** Who acted: id and name, and whether it was an app user or an admin. */
     user?: {id?: number | string | null; name?: string | null; type?: "user" | "admin"};
+    /** The record the action was done to. */
     entity?: {type?: string | null; id?: number | null; label?: string | null};
+    /** HTTP request details for access events. */
     http?: {method: string; path: string; status: number; durationMs?: number; userAgent?: string};
     /** Free-form context (the audit entry's metadata). Secrets are redacted, long strings cut. */
     details?: Record<string, unknown>;
@@ -52,6 +66,10 @@ export interface LogEvent {
     category?: string;
 }
 
+/**
+ * ECS event category of each dataset, written to the `event.category` field so log shippers can
+ * classify events.
+ */
 const CATEGORY: Record<EventDataset, string> = {
     "vaultisse.auth": "authentication",
     "vaultisse.admin": "configuration",
@@ -71,6 +89,10 @@ export interface RequestContext {
     country?: string;
 }
 
+/**
+ * Holds the {@link RequestContext} of the request being served; set by the request-context
+ * middleware and readable anywhere below it, including repositories, without being passed along.
+ */
 const requestContext = new AsyncLocalStorage<RequestContext>();
 
 /**
@@ -99,10 +121,23 @@ export function currentRequestContext(): RequestContext | undefined {
     return requestContext.getStore();
 }
 
+/**
+ * Names of fields whose value is replaced by `[redacted]` before logging (passwords, tokens,
+ * cookies, keys, ...).
+ */
 const SECRET_KEY = /pass|secret|token|authorization|cookie|api.?key|otp|totp|credential/i;
+/**
+ * Longest string kept in an event's details; longer values are cut and end with `...`.
+ */
 const MAX_VALUE_CHARS = 300;
+/**
+ * How deep nested details are followed before the rest is dropped.
+ */
 const MAX_DEPTH = 3;
 
+/**
+ * The server logger that events are written to; set once at start-up by {@link setEventLogger}.
+ */
 let sink: Logger | null = null;
 
 /** @param logger Where events are written (the server logger), or null to drop them. */

@@ -23,28 +23,51 @@ import {ReadingStatusEnum} from "@vaultisse/types/book/IReadingStatus";
  * filling them with empty strings.
  */
 interface IGoodreadsCsvRow {
+    /** Goodreads' internal book id; not used. */
     "Book Id"?: string;
+    /** Title of the book. */
     "Title"?: string;
+    /** Main author, written "First Last". */
     "Author"?: string;
+    /** Main author, written "Last, First"; not used. */
     "Author l-f"?: string;
+    /** Further authors, comma separated. */
     "Additional Authors"?: string;
+    /** ISBN-10, often wrapped as an Excel formula (`="0123456789"`) that the parser unwraps. */
     "ISBN"?: string;
+    /** ISBN-13, wrapped the same way; preferred over the ISBN-10. */
     "ISBN13"?: string;
+    /** The user's star rating (0-5); not imported. */
     "My Rating"?: string;
+    /** Publisher name. */
     "Publisher"?: string;
+    /** Binding (Paperback, Hardcover, ...), matched against the catalog formats. */
     "Binding"?: string;
+    /** Number of pages of this edition. */
     "Number of Pages"?: string;
+    /** Year this edition was published; only the year is known. */
     "Year Published"?: string;
+    /** Year of the first publication of the work, used when the edition's year is missing. */
     "Original Publication Year"?: string;
+    /** Date the user finished the book; not imported. */
     "Date Read"?: string;
+    /** Date the user added the book to Goodreads; not imported. */
     "Date Added"?: string;
+    /** Comma separated shelves the book is on; the custom ones (not the exclusive shelf) become locations. */
     "Bookshelves"?: string;
+    /** Shelves with the position in each; not used. */
     "Bookshelves with positions"?: string;
+    /** The reading shelf: `read`, `currently-reading` or `to-read`, mapped to the reading status. */
     "Exclusive Shelf"?: string;
+    /** The user's review text; used as the book's description when present. */
     "My Review"?: string;
+    /** Whether the review contains spoilers; not imported. */
     "Spoiler"?: string;
+    /** The user's private notes; used as the description when there is no review. */
     "Private Notes"?: string;
+    /** How many times the user read the book; not imported. */
     "Read Count"?: string;
+    /** How many copies the user owns; not imported. */
     "Owned Copies"?: string;
 }
 

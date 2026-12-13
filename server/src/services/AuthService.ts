@@ -18,6 +18,10 @@ import {ForbiddenError, UnauthorizedError, ValidationError} from "../errors/Doma
 import {VaultRoleCode} from "../types/vault";
 import {VaultUserStatus} from "@vaultisse/types/vault/IVaultUser";
 
+/**
+ * What a password login led to: a session `token` (success) or, for an account with two-factor, a
+ * `pendingToken` that must be exchanged together with a code.
+ */
 export type LoginOutcome =
     | {kind: "success"; token: string}
     | {kind: "twoFactorRequired"; pendingToken: string};
@@ -40,10 +44,17 @@ const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
  */
 const DUMMY_PASSWORD_HASH = "$2b$12$JBpLRwvJEpRaodWGua89..FDpxEcAU4UiPhCwBrPRpGpG.GPkyLGC";
 
+/**
+ * The data a new user fills in on the registration form.
+ */
 export interface RegisterFields {
+    /** Unique username (the public code of the account). */
     userName: string;
+    /** Email address, unique among accounts. */
     email: string;
+    /** Display name. */
     name: string;
+    /** Chosen password in plain text; hashed before storage and checked against the strength rules. */
     password: string;
 }
 

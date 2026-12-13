@@ -8,12 +8,19 @@ import {Logger} from "../utils/Logger";
 
 /** Resolved SMTP settings - see MailService.readConfig. */
 export interface SmtpConfig {
+    /** SMTP server host name. */
     host: string;
+    /** SMTP port, usually 587 or 465. */
     port: number;
+    /** True to use TLS from the first byte (port 465); false for plain or STARTTLS. */
     secure: boolean;
+    /** Refuses to send when the server cannot upgrade to TLS. */
     requireTls: boolean;
+    /** Login name, or undefined for a server that needs none. */
     user: string | undefined;
+    /** Login password. */
     password: string;
+    /** Address and name shown as the sender. */
     from: string;
     /** Public origin used to build the links inside emails (FRONT_END_URL, no trailing slash). */
     publicUrl: string;
@@ -24,8 +31,17 @@ export type MailRecorder = (entry: {to: string; subject: string; error: string |
 
 /** Sends plain-text mail through the configured SMTP server, or does nothing when there is none. */
 export class MailService {
+    /**
+     * SMTP transport; null while mail is disabled.
+     */
     private transporter: Transporter | null = null;
+    /**
+     * The settings the transport was built from; null while mail is disabled.
+     */
     private config: SmtpConfig | null = null;
+    /**
+     * Callback told about every delivery attempt, used to fill the mail log.
+     */
     private recorder: MailRecorder | null = null;
 
     /**
