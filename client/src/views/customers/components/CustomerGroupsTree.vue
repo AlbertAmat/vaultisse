@@ -187,83 +187,111 @@ import {confirmationDialogController} from "@/components/confirmationDialog/Conf
 /** Hides catalog-editing actions for roles that can't edit the catalog (readonly, borrower). */
 const canEditCatalog = applicationService.canEditCatalog();
 
+/**
+ * Props of the group tree.
+ */
 interface Props {
+	/** Controller holding the customer groups. */
 	groupsController: CustomerGroupsController,
+	/** Controller holding the customers shown inside the groups. */
 	customersController: CustomersController,
 }
 
+/**
+ * One row of the tree: a customer group, or the virtual "no group" row.
+ */
 interface GroupRow {
+	/** Unique row key (`g-<id>` or `unassigned`). */
 	key: string;
+	/** Group id, or null for the "no group" row. */
 	id: number | null;
+	/** Group name shown in the row. */
 	name: string;
+	/** Optional group description. */
 	description?: string;
+	/** Number of customers in the group. */
 	totalCustomers: number;
+	/** True for the virtual row that collects customers without a group. */
 	isUnassigned: boolean;
 }
 
+/**
+ * What is being dragged while customers are moved between groups.
+ */
 interface DragPayload {
+	/** Ids of the customers being dragged. */
 	customerIds: number[];
+	/** The group row they are dragged from. */
 	fromRow: GroupRow;
 }
 
+/**
+ * Key of the virtual row that collects customers without a group.
+ */
 const UNASSIGNED_KEY = "unassigned";
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
 /**
- *
+ * Keys of the group rows that are expanded to show their customers.
  */
 const expandedKeys = reactive(new Set<string>());
 
 /**
- *
+ * Customer ids ticked in each group, by row key.
  */
 const selectedByGroup = reactive<Record<string, number[]>>({});
 
 /**
- *
+ * Destination chosen in each group's "move selected to" menu, by row key (undefined = nothing
+ * chosen, null = no group).
  */
 const moveTargetByGroup = reactive<Record<string, number | null | undefined>>({});
 
 /**
- *
+ * Key of the row a drag is currently hovering over, to highlight it; null when none.
  */
 const dragOverKey: Ref<string | null> = ref(null);
 
 /**
- *
+ * True while a batch move of selected customers is running.
  */
 const batchMoveLoading: Ref<boolean> = ref(false);
 
 /**
- *
+ * Ids of the groups being deleted right now (delete button spinners).
  */
 const deleteLoading: Ref<number[]> = ref([]);
 
 /**
- *
+ * Ids of customers being removed from their group right now.
  */
 const removeLoading: Ref<number[]> = ref([]);
 
 /**
- *
+ * Whether the create/edit group dialog is open.
  */
 const groupDialog: Ref<boolean> = ref(false);
 
 /**
- *
+ * The group being edited in the dialog, or undefined when creating a new one.
  */
 const selectedGroup: ShallowRef<CustomerGroup | undefined> = shallowRef(undefined);
 
 /**
- *
+ * The drag in progress, or null when nothing is dragged.
  */
 let draggedPayload: DragPayload | null = null;
 
 /**
- *
+ * All group rows in order, followed by the "no group" row with the count of customers that have no
+ * group.
  */
 const groupRows = computed<GroupRow[]>(() => {
 	const rows: GroupRow[] = props.groupsController.getGroups().map(group => {
@@ -293,16 +321,16 @@ const groupRows = computed<GroupRow[]>(() => {
 })
 
 /**
- *
- * @param row
+ * Customers that belong to the given row's group.
+ * @param row The group row.
  */
 function membersOf(row: GroupRow): CustomerDetail[] {
 	return props.customersController.getCustomers().filter(customer => customer.getGroupId() === row.id);
 }
 
 /**
- *
- * @param key
+ * Expands or collapses a group row.
+ * @param key The row key.
  */
 function toggleExpand(key: string) {
 	if (expandedKeys.has(key)) {
@@ -313,10 +341,10 @@ function toggleExpand(key: string) {
 }
 
 /**
- *
- * @param key
- * @param customerId
- * @param checked
+ * Ticks or unticks one customer in a group.
+ * @param key The row key.
+ * @param customerId The customer.
+ * @param checked The new checkbox state.
  */
 function toggleSelect(key: string, customerId: number, checked: boolean | null) {
 	const current = selectedByGroup[key] || [];
@@ -328,8 +356,8 @@ function toggleSelect(key: string, customerId: number, checked: boolean | null) 
 }
 
 /**
- *
- * @param row
+ * Whether every customer of the row is ticked.
+ * @param row The group row.
  */
 function isAllSelected(row: GroupRow): boolean {
 	const members = membersOf(row);
@@ -338,8 +366,8 @@ function isAllSelected(row: GroupRow): boolean {
 }
 
 /**
- *
- * @param row
+ * Whether only some customers of the row are ticked (for the tri-state header checkbox).
+ * @param row The group row.
  */
 function isIndeterminate(row: GroupRow): boolean {
 	const selected = selectedByGroup[row.key] || [];
@@ -347,17 +375,18 @@ function isIndeterminate(row: GroupRow): boolean {
 }
 
 /**
- *
- * @param row
- * @param checked
+ * Ticks or unticks all customers of a row.
+ * @param row The group row.
+ * @param checked The new header checkbox state.
  */
 function toggleSelectAll(row: GroupRow, checked: boolean | null) {
 	selectedByGroup[row.key] = checked ? membersOf(row).map(member => member.getCustomerId()) : [];
 }
 
 /**
- *
- * @param key
+ * Destinations offered by the "move selected to" menu: every other group, plus "no group" unless
+ * the source is the "no group" row.
+ * @param key The key of the source row.
  */
 function moveTargetItems(key: string) {
 	const items: { title: string, value: number | null }[] = props.groupsController.getGroups()
@@ -408,8 +437,9 @@ async function moveCustomers(customerIds: number[], fromRow: GroupRow, targetGro
 }
 
 /**
- *
- * @param row
+ * Moves the ticked customers of a row to the destination chosen in its menu, then clears the
+ * selection.
+ * @param row The source group row.
  */
 async function batchMove(row: GroupRow) {
 	const targetId = moveTargetByGroup[row.key];
@@ -429,10 +459,11 @@ async function batchMove(row: GroupRow) {
 }
 
 /**
- *
- * @param event
- * @param row
- * @param member
+ * Starts dragging a customer; if the customer is part of a multi-selection, the whole selection is
+ * dragged.
+ * @param event The drag event.
+ * @param row The group row the customer is in.
+ * @param member The dragged customer.
  */
 function onDragStart(event: DragEvent, row: GroupRow, member: CustomerDetail) {
 	const selected = selectedByGroup[row.key] || [];
@@ -449,16 +480,16 @@ function onDragStart(event: DragEvent, row: GroupRow, member: CustomerDetail) {
 }
 
 /**
- *
- * @param key
+ * Highlights the group row under the drag.
+ * @param key The row key.
  */
 function onDragOverGroup(key: string) {
 	dragOverKey.value = key;
 }
 
 /**
- *
- * @param key
+ * Removes the highlight when the drag leaves the row.
+ * @param key The row key.
  */
 function onDragLeaveGroup(key: string) {
 	if (dragOverKey.value === key) {
@@ -467,9 +498,10 @@ function onDragLeaveGroup(key: string) {
 }
 
 /**
- *
- * @param event
- * @param row
+ * Drops the dragged customers on a group row and moves them there; dropping on their own group does
+ * nothing.
+ * @param event The drop event.
+ * @param row The destination group row.
  */
 async function onDropOnGroup(event: DragEvent, row: GroupRow) {
 	event.preventDefault();
@@ -491,9 +523,9 @@ async function onDropOnGroup(event: DragEvent, row: GroupRow) {
 }
 
 /**
- *
- * @param row
- * @param member
+ * Removes a customer from the group (they become "no group").
+ * @param row The group row.
+ * @param member The customer to remove.
  */
 async function removeMember(row: GroupRow, member: CustomerDetail) {
 	try {
@@ -508,7 +540,7 @@ async function removeMember(row: GroupRow, member: CustomerDetail) {
 }
 
 /**
- *
+ * Opens the dialog to create a group.
  */
 function createGroup() {
 	selectedGroup.value = undefined;
@@ -516,8 +548,8 @@ function createGroup() {
 }
 
 /**
- *
- * @param id
+ * Opens the dialog to edit a group.
+ * @param id The group id.
  */
 function editGroup(id: number) {
 	selectedGroup.value = props.groupsController.getGroup(id);
@@ -525,8 +557,8 @@ function editGroup(id: number) {
 }
 
 /**
- *
- * @param id
+ * Asks for confirmation, then deletes a group.
+ * @param id The group id.
  */
 async function deleteGroupRow(id: number) {
 	const group = props.groupsController.getGroup(id);
@@ -545,6 +577,9 @@ async function deleteGroupRow(id: number) {
 	});
 }
 
+/**
+ * Lets the parent page open the create-group dialog.
+ */
 defineExpose({createGroup});
 </script>
 

@@ -308,48 +308,82 @@ import IVaultInfo from "@vaultisse/types/vault/IVaultInfo";
 import IVault from "@vaultisse/types/vault/IVault";
 import {IVaultUser, VaultRoleSource, VaultUserStatus} from "@vaultisse/types/vault/IVaultUser";
 
+/**
+ * Props of the dialog.
+ */
 interface Props {
+	/** Whether the dialog is open (`v-model`). */
 	modelValue: boolean;
+	/** Id of the vault to manage. */
 	vaultId: number;
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/**
+ * Events emitted by the dialog.
+ */
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: boolean): void;
 	/** Emitted after any change that could affect the vault list/active vault in VaultsCard.vue (rename, delete, leave). */
 	(e: 'changed'): void;
 }>();
 
+/** Two-way binding of the dialog's open state. */
 const dialog = computed({
 	get: () => props.modelValue,
 	set: (val: boolean) => emit('update:modelValue', val),
 });
 
+/** True while the vault is being loaded. */
 const loading: Ref<boolean> = ref(true);
+/** The loaded vault with its members and roles, or null before loading. */
 const vault: Ref<IVaultInfo | null> = ref(null);
 
+/** Editable vault name. */
 const name: Ref<string> = ref("");
+/** Editable vault description. */
 const description: Ref<string> = ref("");
+/** Editable "loans enabled" switch. */
 const loansEnabled: Ref<boolean> = ref(false);
+/** True while the general settings are being saved. */
 const savingSettings: Ref<boolean> = ref(false);
 
+/** Id of the member an action is running for (spinner), or null. */
 const actingOnId: Ref<number | null> = ref(null);
 
+/** The signed-in user's other vaults, valid destinations when deleting a vault that still has content. */
 const otherVaults: Ref<IVault[]> = ref([]);
+/** Whether the dialog to pick the vault to transfer content to is open. */
 const transferDialogVisible: Ref<boolean> = ref(false);
+/** Vault chosen as the transfer destination. */
 const transferTargetId: Ref<number | null> = ref(null);
+/** True while the transfer and deletion is running. */
 const transferring: Ref<boolean> = ref(false);
 
+/**
+ * The signed-in user's id.
+ */
 const myUserId = applicationService.getUser().getId();
 
+/** The signed-in user's membership in this vault. */
 const myMembership = computed(() => vault.value?.users.find((u) => u.user_id === myUserId) ?? null);
+/** The definition (permissions) of the signed-in user's role. */
 const myRoleDefinition = computed(() => vault.value?.roles.find((r) => r.name === myMembership.value?.role) ?? null);
+/** Whether the signed-in user may change the vault's settings. */
 const canManageSettings = computed(() => myRoleDefinition.value?.can_manage_settings ?? false);
+/** Whether the signed-in user may invite, approve and remove members. */
 const canManageMembers = computed(() => myRoleDefinition.value?.can_manage_members ?? false);
 
+/**
+ * Items of the role pickers.
+ */
 const roleItems = computed(() => (vault.value?.roles ?? [])
 	// The borrower role only exists in vaults that have loans turned on.
 	.filter((r) => r.name !== 'borrower' || vault.value?.loansEnabled)
@@ -360,16 +394,26 @@ const ssoRoleItems = computed(() => roleItems.value.filter((r) => r.title !== 'R
 
 /** Editable copy of the vault's SSO group -> role mapping. */
 const ssoGroups: Ref<{group_name: string; role: number | null}[]> = ref([]);
+/** True while the SSO group mapping is being saved. */
 const savingSsoGroups: Ref<boolean> = ref(false);
 
+/**
+ * Whether the SSO group mapping differs from the saved one.
+ */
 const ssoGroupsDirty = computed(() => {
 	const saved = vault.value?.ssoGroups ?? [];
 	return ssoGroups.value.length !== saved.length
 		|| ssoGroups.value.some((g, i) => g.group_name !== saved[i].group_name || g.role !== saved[i].role);
 });
 
+/**
+ * Whether every SSO group row has a name and a role.
+ */
 const ssoGroupsValid = computed(() => ssoGroups.value.every((g) => g.group_name.trim().length > 0 && g.role !== null));
 
+/**
+ * Whether the general settings differ from the saved ones.
+ */
 const settingsDirty = computed(() => {
 	if (!vault.value) return false;
 	return name.value !== vault.value.name
@@ -377,6 +421,9 @@ const settingsDirty = computed(() => {
 		|| loansEnabled.value !== vault.value.loansEnabled;
 });
 
+/**
+ * Invitation link of the vault, to share with people who should join.
+ */
 const inviteLink = computed(() => vault.value ? `${window.location.origin}/app${vaultJoinRoute.getPath(vault.value.invitationUuid)}` : "");
 
 // immediate: true - VaultsCard.vue mounts this component with modelValue
@@ -391,7 +438,7 @@ watch(() => props.modelValue, (open) => {
 }, {immediate: true});
 
 /**
- *
+ * Loads the vault from the server and resets the editable fields to its values.
  */
 async function load() {
 	try {
@@ -407,7 +454,9 @@ async function load() {
 }
 
 /**
- *
+ * Upper-cases the first letter of a string (role names).
+ * @param value The text to capitalize.
+ * @returns The capitalized text.
  */
 function capitalize(value: string): string {
 	return value.length > 0 ? value.charAt(0).toUpperCase() + value.slice(1) : value;
@@ -423,7 +472,7 @@ function roleValueFor(member: IVaultUser): number | undefined {
 }
 
 /**
- *
+ * Saves name, description and loans switch, then reloads the vault.
  */
 async function saveSettings() {
 	if (!vault.value) return;
@@ -457,7 +506,7 @@ async function saveSsoGroups() {
 }
 
 /**
- *
+ * Copies the invitation link to the clipboard.
  */
 async function copyInviteLink() {
 	try {
@@ -469,7 +518,9 @@ async function copyInviteLink() {
 }
 
 /**
- *
+ * Approves or rejects a pending member.
+ * @param member The member.
+ * @param status The new status.
  */
 async function approveOrReject(member: IVaultUser, status: VaultUserStatus) {
 	if (!vault.value) return;
@@ -484,7 +535,9 @@ async function approveOrReject(member: IVaultUser, status: VaultUserStatus) {
 }
 
 /**
- *
+ * Changes a member's role.
+ * @param member The member.
+ * @param role The new role code.
  */
 async function changeRole(member: IVaultUser, role: number) {
 	if (!vault.value) return;
@@ -499,7 +552,8 @@ async function changeRole(member: IVaultUser, role: number) {
 }
 
 /**
- *
+ * Asks for confirmation, then removes the member or, for the signed-in user, leaves the vault.
+ * @param member The member to remove.
  */
 function removeOrLeave(member: IVaultUser) {
 	if (!vault.value) return;

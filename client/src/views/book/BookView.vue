@@ -348,15 +348,20 @@ import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {useI18n} from "vue-i18n";
 import {ReadingStatusEnum} from "@vaultisse/types/book/IReadingStatus";
 
+/**
+ * Page controller: loads the book with the id from the route and holds the editable model.
+ */
 const model = new BookController();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
 /** Placeholder shown for an unset view-mode field. */
 const emptyValue = "—";
 
 /**
- *
+ * True once any field of the book was changed in the form and not yet saved; enables the save
+ * button.
  */
 const hasChanges: Ref<boolean> = ref(false);
 
@@ -365,32 +370,45 @@ const editing: Ref<boolean> = ref(false);
 
 /** Snapshot of every editable field, taken when editing starts, restored on cancel. */
 interface BookSnapshot {
+	/** Book title. */
 	name: string;
+	/** ISBN, or null. */
 	isbn: string | null;
+	/** Category id, or null. */
 	categoryId: number | null;
+	/** Language code, or null. */
 	languageCode: string | null;
+	/** Format id, or null. */
 	formatId: number | null;
+	/** Number of pages. */
 	pages: number;
+	/** Authors of the book. */
 	authors: BookAuthor[];
+	/** Publisher, or null. */
 	publisher: string | null;
+	/** Publication date, or null. */
 	publishedDate: Date | null;
+	/** Description text. */
 	description: string;
 }
 
+/**
+ * The values captured by `startEditing()`; null while not editing.
+ */
 let snapshot: BookSnapshot | null = null;
 
 /**
- *
+ * True while the changes are being saved to the server.
  */
 const loadingUpdate: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while the book is being deleted.
  */
 const loadingDelete: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while an author search request is running; prevents duplicate requests.
  */
 const loadingAuthors: Ref<boolean> = ref(false);
 
@@ -400,15 +418,21 @@ const canEditCatalog = applicationService.canEditCatalog();
 /** Toolbar reading-status menu's own save-in-flight flag, separate from the edit form's `loadingUpdate`. */
 const loadingReadingStatus: Ref<boolean> = ref(false);
 
+/**
+ * Authors known to the author picker: the book's own plus those found by searches.
+ */
 const loadedAuthors: ShallowRef<BookAuthor[]> = shallowRef(model.getBook().getAuthors());
 
 /**
- *
+ * Disables the form inputs while a save is in progress.
  */
 const disableFields = computed(() => {
 	return loadingUpdate.value
 })
 
+/**
+ * Author picker items (`value` = id, `text` = name) built from the loaded authors.
+ */
 const loadedAuthorsJSON = computed(() => {
 	return loadedAuthors.value.map((author) => {
 		return {
@@ -418,6 +442,7 @@ const loadedAuthorsJSON = computed(() => {
 	})
 })
 
+/** Book title, two-way bound to the model; edits set `hasChanges`. */
 const name = computed({
 	get() {
 		return model.getBook().getName();
@@ -428,6 +453,7 @@ const name = computed({
 	}
 })
 
+/** Description, two-way bound to the model; edits set `hasChanges`. */
 const description = computed({
 	get() {
 		return model.getBook().getDescription();
@@ -438,6 +464,7 @@ const description = computed({
 	}
 })
 
+/** Number of pages, two-way bound to the model; edits set `hasChanges`. */
 const pages = computed({
 	get() {
 		return model.getBook().getNumberOfPages();
@@ -448,6 +475,7 @@ const pages = computed({
 	}
 })
 
+/** Selected format id, two-way bound to the model; edits set `hasChanges`. */
 const format = computed({
 	get() {
 		const format = model.getBook().getFormat();
@@ -460,8 +488,10 @@ const format = computed({
 	}
 })
 
+/** Name of the book's format for the read-only view, or null. */
 const formatName = computed(() => model.getBook().getFormat()?.getFormatName() ?? null);
 
+/** Selected language code, two-way bound to the model; edits set `hasChanges`. */
 const language = computed({
 	get() {
 		return model.getBook().getLanguageCode();
@@ -472,8 +502,10 @@ const language = computed({
 	}
 })
 
+/** Name of the book's language for the read-only view, or null. */
 const languageName = computed(() => applicationService.getLanguage(model.getBook().getLanguageCode())?.getLanguageName() ?? null);
 
+/** Selected category id, two-way bound to the model; edits set `hasChanges`. */
 const category = computed({
 	get() {
 		return model.getBook().getCategoryId();
@@ -484,21 +516,30 @@ const category = computed({
 	}
 })
 
+/** Name of the book's category for the read-only view, or null. */
 const categoryName = computed(() => applicationService.getCategory(model.getBook().getCategoryId())?.getCategoryName() ?? null);
 
+/** The signed-in user's own reading status for this book. */
 const readingStatus = computed(() => model.getBook().getReadingStatus());
 
+/**
+ * Translation label of each reading status.
+ */
 const READING_STATUS_LABELS: Record<ReadingStatusEnum, AppLabels> = {
 	[ReadingStatusEnum.WANT_TO_READ]: AppLabels.WANT_TO_READ,
 	[ReadingStatusEnum.CURRENTLY_READING]: AppLabels.CURRENTLY_READING,
 	[ReadingStatusEnum.READ]: AppLabels.READ,
 }
 
+/** Translated name of the current reading status, or null when none is set. */
 const readingStatusName = computed(() => {
 	const status = model.getBook().getReadingStatus();
 	return status != null ? t(READING_STATUS_LABELS[status]) : null;
 })
 
+/**
+ * Icon of each reading status.
+ */
 const READING_STATUS_ICONS: Record<ReadingStatusEnum, string> = {
 	[ReadingStatusEnum.WANT_TO_READ]: "mdi-bookmark-outline",
 	[ReadingStatusEnum.CURRENTLY_READING]: "mdi-book-open-page-variant-outline",
@@ -511,6 +552,9 @@ const readingStatusIcon = computed(() => {
 	return status != null ? READING_STATUS_ICONS[status] : "mdi-bookmark-outline";
 })
 
+/**
+ * Items of the reading-status menu: value, translated title and icon for every status.
+ */
 function readingStatusJson() {
 	return (Object.values(ReadingStatusEnum).filter((v) => typeof v === "number") as ReadingStatusEnum[]).map((status) => {
 		return {
@@ -520,6 +564,7 @@ function readingStatusJson() {
 	})
 }
 
+/** Publisher, two-way bound to the model; edits set `hasChanges`. */
 const publisher = computed({
 	get() {
 		return model.getBook().getPublisher();
@@ -530,6 +575,7 @@ const publisher = computed({
 	}
 })
 
+/** Publication date as `YYYY-MM-DD` for the date input; setting it stores a `Date` and sets `hasChanges`. */
 const publishedDate = computed({
 	get() {
 		const date = model.getBook().getPublishDate();
@@ -549,6 +595,7 @@ const publishedDate = computed({
 	}
 })
 
+/** Publication date in the user's locale format for the read-only view. */
 const publishedDateDisplay = computed(() => {
 	const date = model.getBook().getPublishDate();
 	return date ? date.toLocaleDateString() : null;
@@ -557,6 +604,7 @@ const publishedDateDisplay = computed(() => {
 /** Read-only, unlike the fields above - who added a book is never editable. */
 const createdBy = computed(() => model.getBook().getCreatedBy());
 
+/** ISBN, two-way bound to the model; edits set `hasChanges`. */
 const isbn = computed({
 	get() {
 		return model.getBook().getIsbn();
@@ -567,6 +615,7 @@ const isbn = computed({
 	}
 })
 
+/** Selected author ids, two-way bound to the model; edits set `hasChanges`. */
 const authors = computed({
 	get() {
 		return model.getBook().getAuthors().map((author) => {
@@ -590,6 +639,9 @@ const authors = computed({
 	}
 })
 
+/**
+ * Items of the format dropdown (`value` = id, `text` = name).
+ */
 function formatsJson() {
 	return applicationService.getFormats().map((format) => {
 		return {
@@ -599,6 +651,9 @@ function formatsJson() {
 	})
 }
 
+/**
+ * Items of the language dropdown (`value` = code, `text` = name).
+ */
 function languagesJson() {
 	return applicationService.getLanguages().map((lang) => {
 		return {
@@ -608,6 +663,9 @@ function languagesJson() {
 	})
 }
 
+/**
+ * Items of the category dropdown (`value` = id, `text` = name).
+ */
 function categoriesJson() {
 	return applicationService.getCategories().map((category) => {
 		return {
@@ -633,6 +691,9 @@ async function quickSetReadingStatus(status: ReadingStatusEnum | null) {
 	}
 }
 
+/**
+ * Asks for confirmation, then deletes the book and leaves the page.
+ */
 function deleteBook() {
 	confirmationDialogController.showDialog(
 		`${t(AppLabels.DELETE_BOOK)} '${model.getBook().getName()}'`,
@@ -687,7 +748,7 @@ function cancelEditing() {
 }
 
 /**
- *
+ * Saves the edited fields when there are unsaved changes, then leaves edit mode.
  */
 async function updateBook() {
 	if (hasChanges.value) {
@@ -702,6 +763,11 @@ async function updateBook() {
 	}
 }
 
+/**
+ * Searches authors by name and adds the unknown ones to `loadedAuthors` so the picker can offer
+ * them.
+ * @param prompt The text typed in the author picker.
+ */
 async function searchAuthors(prompt: string) {
 	// prompt is empty
 	if (prompt == null || prompt.trim().length === 0) return;
