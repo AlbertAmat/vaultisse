@@ -7,6 +7,9 @@ import {Ref, ref} from "vue";
 import ICustomer from "@vaultisse/types/customer/ICustomer";
 import {api} from "@/plugins/api";
 
+/**
+ * Customer (library member) model with display helpers and actions.
+ */
 export default class Customer {
     /** Customer id, immutable once loaded. */
     protected readonly m_customerId: number;

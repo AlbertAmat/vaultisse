@@ -6,6 +6,9 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Location (shelf) model with display helpers and actions.
+ */
 export default class Location {
     /** Location id, immutable once loaded. */
     protected readonly m_id: number;

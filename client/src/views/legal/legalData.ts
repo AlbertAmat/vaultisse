@@ -28,10 +28,19 @@ import {securityMeasuresEs} from "./content/es/security-measures";
 import {securityMeasuresCa} from "./content/ca/security-measures";
 import {securityMeasuresIt} from "./content/it/security-measures";
 
+/**
+ * Languages the legal texts are available in.
+ */
 export type LegalLocale = "en" | "es" | "ca" | "it";
 
+/**
+ * Language used when the user's language has no legal text.
+ */
 export const DEFAULT_LEGAL_LOCALE: LegalLocale = "en";
 
+/**
+ * All languages the legal texts are available in, used to validate a locale.
+ */
 const SUPPORTED_LEGAL_LOCALES: LegalLocale[] = ["en", "es", "ca", "it"];
 
 /** Fall back to `DEFAULT_LEGAL_LOCALE` ("en") for any unsupported/missing locale. */
@@ -41,6 +50,9 @@ export function normalizeLegalLocale(locale: string | undefined | null): LegalLo
         : DEFAULT_LEGAL_LOCALE;
 }
 
+/**
+ * The labels of the legal page chrome (title, headings, buttons) per language.
+ */
 export const legalUiLabels: Record<LegalLocale, {
     pageTitle: string;
     sidebarHeading: string;
@@ -143,17 +155,31 @@ export const legalUiLabels: Record<LegalLocale, {
     },
 };
 
+/**
+ * One legal document in one language.
+ */
 interface LegalDocTranslation {
+    /** Document title. */
     title: string;
+    /** Content blocks (headings, paragraphs, lists) in order. */
     blocks: LegalBlock[];
 }
 
+/**
+ * One legal document with all its translations.
+ */
 interface LegalDocDefinition {
+    /** Stable id used in the page URL and as a key. */
     id: string;
+    /** Material Design icon shown next to the document. */
     icon: string;
+    /** The document's text per language. */
     translations: Record<LegalLocale, LegalDocTranslation>;
 }
 
+/**
+ * Every legal document (terms, privacy, ...) with its translations.
+ */
 const legalDocDefinitions: LegalDocDefinition[] = [
     {
         id: "privacy-policy",
@@ -197,10 +223,17 @@ const legalDocDefinitions: LegalDocDefinition[] = [
     },
 ];
 
+/**
+ * A legal document resolved to one language, ready to display.
+ */
 export interface LegalDoc {
+    /** Stable document id. */
     id: string;
+    /** Material Design icon name. */
     icon: string;
+    /** Title in the selected language. */
     title: string;
+    /** Content blocks in the selected language. */
     blocks: LegalBlock[];
 }
 

@@ -8,11 +8,18 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller of the categories page: loads the user's categories and exposes them as `Category`
+ * models.
+ */
 export default class CategoriesController extends BaseController<ICategory[]> {
 
     /** All categories belonging to the user, populated by `setData()`. */
     private m_categories: ShallowRef<Category[]> = shallowRef([]);
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.CATEGORIES));
     }

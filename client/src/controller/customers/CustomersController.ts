@@ -11,11 +11,17 @@ import {ICustomersResponse} from "@vaultisse/types/customer/ICustomersResponse";
 import CustomerDetail from "@/model/customer/CustomerDetail";
 import CustomerGroup from "@/model/customer/CustomerGroup";
 
+/**
+ * Controller of the customers page: loads the customers and groups and exposes them as models.
+ */
 export default class CustomersController extends BaseController<ICustomersResponse> {
 
     /** All customers belonging to the user, populated by `setData()`. */
     private m_customers: ShallowRef<CustomerDetail[]> = shallowRef([]);
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.CUSTOMERS));
     }

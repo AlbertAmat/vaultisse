@@ -8,6 +8,9 @@ import {Ref, ref} from "vue";
 import {ICustomerGroup} from "@vaultisse/types/customer/ICustomerGroup";
 import {api} from "@/plugins/api";
 
+/**
+ * Customer group model: one node of the group tree.
+ */
 export default class CustomerGroup {
     /** Group id, immutable once loaded. */
     private readonly m_id: number;

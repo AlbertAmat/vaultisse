@@ -11,12 +11,20 @@ const CARD_MM = {width: 85.6, height: 53.98};
 
 /** Layout units; the canvas is rendered at twice this (about 600 dpi). */
 const WIDTH = 1011;
+/**
+ * Card height in layout units.
+ */
 const HEIGHT = 638;
+/**
+ * Pixel ratio the canvas is rendered at, for a sharp print.
+ */
 const SCALE = 2;
 
 /** Everything drawn on one card. */
 export interface CardContent {
+	/** The customer data printed on the card. */
 	customer: Pick<ICustomerCard, "uuid" | "name" | "group_name" | "member_since" | "photo">;
+	/** The vault's card settings (extra lines, background, photo). */
 	settings: ICardSettings;
 	/** Localized "Member since" caption. */
 	memberSinceLabel: string;
@@ -117,6 +125,7 @@ export async function drawCustomerCard(canvas: HTMLCanvasElement, content: CardC
 	drawLine(ctx, customer.name, x, 75, textWidth, nameSize, true);
 
 	let y = 150;
+	/** Draws one line of text at the current position and moves down for the next. */
 	const row = (text: string) => {
 		drawLine(ctx, text, x, y, textWidth, 32);
 		y += 52;

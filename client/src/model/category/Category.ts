@@ -6,6 +6,9 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Category model: wraps the API data with display helpers and the actions to edit or delete it.
+ */
 export default class Category {
     /** Category id, immutable once loaded. */
     private readonly m_categoryId: number;

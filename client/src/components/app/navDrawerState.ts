@@ -6,4 +6,8 @@
  */
 import {ref} from "vue";
 
+/**
+ * Whether the navigation drawer is open; shared so the app bar button and the drawer itself stay in
+ * sync.
+ */
 export const navDrawerOpen = ref(false);

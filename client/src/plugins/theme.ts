@@ -8,14 +8,30 @@
  */
 import vuetify from "@/plugins/vuetify";
 
+/**
+ * The names of the two available themes.
+ */
 export type AppTheme = "beige" | "library";
 
+/**
+ * Theme used when the user has none saved or the saved name is unknown.
+ */
 export const DEFAULT_THEME: AppTheme = "beige";
 
+/**
+ * Type guard: whether the given value is the name of an available theme.
+ * @param value A theme name, possibly missing.
+ * @returns True when it is a known theme.
+ */
 export function isAppTheme(value: string | null | undefined): value is AppTheme {
     return value === "beige" || value === "library";
 }
 
+/**
+ * Switches the app to the given theme (falling back to the default for unknown names) in both
+ * Vuetify and the CSS variables.
+ * @param theme The theme name to apply.
+ */
 export function applyTheme(theme: string | null | undefined) {
     const resolved: AppTheme = isAppTheme(theme) ? theme : DEFAULT_THEME;
 

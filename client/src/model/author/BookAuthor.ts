@@ -14,6 +14,9 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Author model: wraps the API data with display helpers and the actions to edit or delete it.
+ */
 export default class BookAuthor {
 
     /** Author id, immutable once loaded. */

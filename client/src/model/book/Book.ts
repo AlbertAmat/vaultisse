@@ -29,6 +29,9 @@ import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {printDialogController} from "@/components/printDialog/PrintDialogController";
 import {ELECTRONIC_FORMAT_NAME} from "@/Constants";
 
+/**
+ * Full book model with the details, stocks and files shown on the book page.
+ */
 export default class Book extends BookItem {
 
     /** Free-text description. */

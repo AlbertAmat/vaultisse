@@ -41,7 +41,9 @@ export class SearchRoute extends ARoute {
      * @returns The `SearchExtraFilters` they carry.
      */
     public readExtraFilters(query: Record<string, unknown>): SearchExtraFilters {
+        /** Reads one filter's raw value from the query string. */
         const read = (field: keyof SearchExtraFilters) => query[SearchRoute.EXTRA_QUERY_PARAMS[field]];
+        /** Reads one filter as a number, or null when missing or not numeric. */
         const num = (field: keyof SearchExtraFilters) => Number(read(field)) || null;
         return {
             authorId: num("authorId"),

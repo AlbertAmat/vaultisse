@@ -20,6 +20,9 @@ import {AppLabels} from "@/plugins/i18n/AppLabels";
 import jsPDF from "jspdf";
 import ABook from "@/model/book/ABook";
 
+/**
+ * Model of one physical copy of a book: code, status, location and the actions on it.
+ */
 export default class BookStock {
 
     /** Display label + color for each `BookStockStatusEnum` value, for status chips/selects. */

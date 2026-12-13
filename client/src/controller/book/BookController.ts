@@ -11,11 +11,18 @@ import {shallowRef, ShallowRef} from "vue";
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller of the single-book page: loads one book with its stocks and exposes it as a `Book`
+ * model.
+ */
 export default class BookController extends BaseController<IBook>{
 
     /** The currently loaded book, or an empty placeholder before load completes. */
     private m_book: ShallowRef<Book> = shallowRef(Book.empty());
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.BOOK));
     }

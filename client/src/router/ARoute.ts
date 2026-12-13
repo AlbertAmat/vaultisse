@@ -14,6 +14,10 @@
  */
 import {RouteRecordRaw} from "vue-router";
 
+/**
+ * Base class of the route definitions: each subclass declares its path and builds its Vue Router
+ * record.
+ */
 export abstract class ARoute {
     /** Each route must define its own Vue Router path pattern. */
     public static PATH: string;

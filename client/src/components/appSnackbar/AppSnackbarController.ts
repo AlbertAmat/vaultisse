@@ -14,7 +14,9 @@ export interface SnackbarOptions {
 
 /** Visual style of a snackbar. */
 export enum SnackbarType {
+    /** Green success message. */
     SUCCESS,
+    /** Red error message. */
     ERROR
 }
 

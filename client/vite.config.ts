@@ -4,6 +4,10 @@ import vue from '@vitejs/plugin-vue'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import * as path from "node:path";
 
+/**
+ * Vite configuration: Vue plugin, the `@` alias for `src`, an HTTPS dev server (needed for the
+ * camera on phones) and a proxy to the API during development.
+ */
 export default defineConfig(({command, mode}) => {
     const isProd = command === 'build' // true during `vite` dev server
 

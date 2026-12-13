@@ -17,6 +17,12 @@
  */
 import {ref, Ref, shallowRef, ShallowRef} from "vue";
 
+/**
+ * Base class of the page controllers.
+ * Handles the loading/error state of the initial fetch and hands the parsed response to
+ * `setData()`; subclasses add the page-specific state and actions.
+ * @typeParam I Shape of the API response the controller loads.
+ */
 export abstract class BaseController<I> {
 
     /** Whether the initial (or a re-triggered) `fetchData()` call is in flight. */

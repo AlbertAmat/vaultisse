@@ -8,11 +8,17 @@ import LocationExt from "@/model/location/LocationExt";
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller of the locations page: loads the user's locations with their book counts.
+ */
 export default class LocationsController extends BaseController<ILocationExt[]> {
 
     /** All locations belonging to the user, populated by `setData()`. */
     private m_locations: ShallowRef<LocationExt[]> = shallowRef([]);
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.LOCATIONS));
     }

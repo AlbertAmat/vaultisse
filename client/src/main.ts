@@ -12,8 +12,14 @@ import vuetify from "@/plugins/vuetify";
 import {i18n} from "@/plugins/i18n/i18n";
 import {printBanner} from "@/utils/printBanner";
 
+/**
+ * Prints the console banner.
+ */
 printBanner();
 
+/**
+ * Creates the Vue app, installs i18n, Vuetify and the router, and mounts it on `#app`.
+ */
 createApp(App)
     .use(i18n)
     .use(vuetify)

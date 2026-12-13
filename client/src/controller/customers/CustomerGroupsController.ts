@@ -11,6 +11,10 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller for the customer-groups tree: loads all groups and keeps them available to views and
+ * dialogs.
+ */
 export default class CustomerGroupsController {
 
     /** All customer groups, populated by `reload()`. */
@@ -19,6 +23,9 @@ export default class CustomerGroupsController {
     /** Whether a `reload()` call is currently in flight. */
     private m_loading: Ref<boolean> = ref(false);
 
+    /**
+     * Creates the controller and starts the first load immediately.
+     */
     public constructor() {
         this.reload();
     }

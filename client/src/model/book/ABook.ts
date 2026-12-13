@@ -10,6 +10,9 @@ import {bookRoute} from "@/router/routes/BookRoute";
 import {ref, Ref, shallowRef, ShallowRef} from "vue";
 import {ReadingStatusEnum} from "@vaultisse/types/book/IReadingStatus";
 
+/**
+ * Base class of the book models: the data a book list item and a full book share.
+ */
 export default abstract class ABook {
 
     /** Book id, immutable once loaded. */

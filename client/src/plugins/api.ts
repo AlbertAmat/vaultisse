@@ -23,6 +23,11 @@
 import {createApiClient} from "@vaultisse/api-client";
 import {errorDialogController} from "@/components/errorDialog/ErrorDialogController";
 
+/**
+ * The shared API client used by the whole app.
+ * Sends the session cookie, redirects to the login page when the session expires and shows failed
+ * requests in the global error dialog.
+ */
 export const api = createApiClient({
     // always send cookies (the httpOnly session cookie)
     withCredentials: true,

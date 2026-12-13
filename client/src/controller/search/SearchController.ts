@@ -17,6 +17,10 @@ import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {SearchFilter} from "@vaultisse/types/search/SearchFilter";
 import {SortType} from "@vaultisse/types/search/SortType";
 
+/**
+ * Controller of the catalog search: owns the query, filters, sorting and paging state and loads
+ * result pages.
+ */
 export default class SearchController extends BaseController<ISearchResponse> {
 
     /** Zero-based index of the currently loaded page. */
@@ -52,6 +56,9 @@ export default class SearchController extends BaseController<ISearchResponse> {
     /** Books loaded so far for the current query/filters. */
     private m_books: ShallowRef<BookItem[]>;
 
+    /**
+     * Creates the controller with the library page title and an empty result list.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.LIBRARY));
         this.m_books = shallowRef([]);

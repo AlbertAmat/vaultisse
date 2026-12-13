@@ -93,4 +93,5 @@ router.beforeEach(async (to, from, next) => {
     next();
 });
 
+/** The application's Vue Router instance. */
 export default router

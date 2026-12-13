@@ -9,6 +9,9 @@ import LocationBook from "@/model/location/LocationBook";
 import {shallowRef, ShallowRef} from "vue";
 import ILocationBook from "@vaultisse/types/location/ILocationBook";
 
+/**
+ * Location model extended with stock counts and the books stored there.
+ */
 export default class LocationExt extends Location{
 
     /** Total number of book stocks at this location. */

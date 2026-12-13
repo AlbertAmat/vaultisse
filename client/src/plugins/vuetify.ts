@@ -13,6 +13,10 @@ import {createVuetify} from "vuetify/framework";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 
+/**
+ * The Vuetify instance with all components and directives and the colour palettes of the "beige"
+ * (light) and "library" (dark) themes.
+ */
 export default createVuetify({
     components,
     directives,

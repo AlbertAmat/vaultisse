@@ -7,6 +7,10 @@
 import { ref, Ref } from "vue";
 import {AxiosError} from "axios";
 
+/**
+ * State holder behind the global error dialog: shows a failed HTTP request to the user in readable
+ * form.
+ */
 export class ErrorDialogController {
 
     /** Whether the dialog is currently visible. */

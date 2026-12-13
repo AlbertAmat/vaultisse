@@ -9,7 +9,11 @@
 
 export type DeviceType = "mobile" | "tablet" | "desktop" | "unknown";
 
+/**
+ * The parsed parts of a user-agent string.
+ */
 export interface ParsedDevice {
+    /** Kind of device. */
     deviceType: DeviceType;
     /** e.g. "Chrome", "Safari" - null if it couldn't be determined. */
     browser: string | null;
@@ -17,6 +21,9 @@ export interface ParsedDevice {
     os: string | null;
 }
 
+/**
+ * Ordered patterns that map a user-agent to an operating system name; the first match wins.
+ */
 const OS_PATTERNS: [RegExp, string][] = [
     [/iPad/, "iPad"],
     [/iPhone/, "iPhone"],
@@ -27,6 +34,10 @@ const OS_PATTERNS: [RegExp, string][] = [
     [/Linux/, "Linux"],
 ];
 
+/**
+ * Ordered patterns that map a user-agent to a browser name; the first match wins (Edge and Opera
+ * come before Chrome as they contain "Chrome").
+ */
 const BROWSER_PATTERNS: [RegExp, string][] = [
     [/Edg\//, "Edge"],
     [/OPR\/|Opera/, "Opera"],

@@ -9,8 +9,14 @@ import {applicationService} from "@/service/ApplicationService";
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller of the settings page: loads the signed-in user's profile.
+ */
 export default class SettingsController extends BaseController<User> {
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.SETTINGS));
     }

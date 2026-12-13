@@ -14,6 +14,10 @@
  */
 import { ref, Ref } from "vue";
 
+/**
+ * State holder behind the global confirmation dialog: views ask it to show a question and receive
+ * the user's yes/no answer.
+ */
 export class ConfirmationDialogController {
     /** Whether the dialog is currently visible. */
     private m_visible: Ref<boolean> = ref(false);

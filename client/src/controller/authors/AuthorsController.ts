@@ -8,11 +8,17 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller of the authors page: loads the user's authors and exposes them as `BookAuthor` models.
+ */
 export default class AuthorsController extends BaseController<IBookAuthor[]> {
 
     /** All authors belonging to the user, populated by `setData()`. */
     private m_authors: ShallowRef<BookAuthor[]> = shallowRef([]);
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.AUTHORS));
     }

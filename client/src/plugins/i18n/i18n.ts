@@ -6,6 +6,10 @@
  */
 import { createI18n } from 'vue-i18n'
 
+/**
+ * The vue-i18n instance. English is the starting language; the real messages are loaded from the
+ * server and registered at runtime.
+ */
 export const i18n = createI18n({
     locale: 'en',
     fallbackLocale: 'en',

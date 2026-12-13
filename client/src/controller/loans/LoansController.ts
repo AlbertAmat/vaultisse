@@ -12,6 +12,10 @@ import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {ref, Ref} from "vue";
 
+/**
+ * Controller of the loans page: loads loans for the current filters and pages, and handles
+ * returning books.
+ */
 export default class LoansController extends BaseController<ILoansResponse> {
 
     /** Loans loaded for the current page/filters. */
@@ -44,6 +48,9 @@ export default class LoansController extends BaseController<ILoansResponse> {
     /** Stock codes currently being returned, so their row can show a loading state. */
     private m_returning: Ref<string[]> = ref([]);
 
+    /**
+     * Creates the controller and loads the customer groups used by the group filter.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.LOANS));
         api.customerGroups.getGroups().then((groups) => this.m_groups.value = groups);

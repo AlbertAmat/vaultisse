@@ -8,6 +8,10 @@ import {api} from "@/plugins/api";
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Controller of "My loans": the copies the signed-in user currently has on loan and their loan
+ * history.
+ */
 export default class MyLoansController extends BaseController<IMyLoansData> {
 
     /** Copies currently on loan to the caller. */
@@ -16,6 +20,9 @@ export default class MyLoansController extends BaseController<IMyLoansData> {
     /** The caller's whole loan history. */
     private m_history: IMyLoanHistoryRow[] = [];
 
+    /**
+     * Creates the controller with the page title used for its error messages.
+     */
     public constructor() {
         super(i18n.global.t(AppLabels.MY_LOANS));
     }

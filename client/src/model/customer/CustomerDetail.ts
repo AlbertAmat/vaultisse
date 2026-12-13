@@ -9,6 +9,9 @@ import {ICustomerBook} from "@vaultisse/types/customer/ICustomerBook";
 import {CustomerBook} from "@/model/customer/CustomerBook";
 import Customer from "@/model/customer/Customer";
 
+/**
+ * Customer model extended with loan counters, as returned by the customers list.
+ */
 export default class CustomerDetail extends Customer {
 
     /** Number of books currently on loan to this customer. */
