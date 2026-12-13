@@ -15,7 +15,7 @@
 			</v-btn>
 		</template>
 
-		<v-card min-width="260" class="pa-2">
+		<v-card width="300" max-height="75vh" class="pa-2 overflow-y-auto">
 			<div class="text-body-small text-medium-emphasis px-2 pt-1">{{ t(AppLabels.ADD_FILTER) }}</div>
 			<v-list density="compact">
 				<v-list-item
@@ -44,6 +44,49 @@
 					hide-details
 					@update:model-value="applyCategory"
 				/>
+			</div>
+
+			<div class="px-2 pb-2">
+				<v-autocomplete
+					:model-value="extraInput.authorId ?? null"
+					:items="authors"
+					item-title="name"
+					item-value="id"
+					:label="t(AppLabels.AUTHOR_FILTER)"
+					density="compact"
+					variant="outlined"
+					clearable
+					hide-details
+					class="mb-3"
+					@update:model-value="applyExtra({authorId: $event})"
+				/>
+				<v-select
+					v-for="select in extraSelects"
+					:key="select.field"
+					:model-value="extraInput[select.field] ?? null"
+					:items="select.items"
+					:label="select.label"
+					density="compact"
+					variant="outlined"
+					clearable
+					hide-details
+					class="mb-3"
+					@update:model-value="applyExtra({[select.field]: $event})"
+				/>
+
+				<div class="text-body-small text-medium-emphasis mb-2">{{ t(AppLabels.PUBLICATION_YEAR_FILTER) }}</div>
+				<div class="d-flex ga-2">
+					<v-text-field
+						v-for="year in yearFields"
+						:key="year.field"
+						:model-value="extraInput[year.field] ?? null"
+						:label="year.label"
+						type="number"
+						density="compact"
+						hide-details
+						@change="applyExtra({[year.field]: Number($event.target.value) || null})"
+					/>
+				</div>
 			</div>
 
 			<v-divider class="my-2"/>
@@ -97,6 +140,9 @@ import {SearchFilter} from "@vaultisse/types/search/SearchFilter";
 import router from "@/router/Router";
 import {searchRoute} from "@/router/routes/SearchRoute";
 import {applicationService} from "@/service/ApplicationService";
+import {api} from "@/plugins/api";
+import type {SearchExtraFilters} from "@vaultisse/types/search/SearchExtraFilters";
+import type IBookAuthor from "@vaultisse/types/book/IBookAuthor";
 
 const {t} = useI18n();
 
@@ -116,6 +162,58 @@ const categoryOptions = computed(() => [
 /** Staged filter selection, used only while there's no live `activeSearchController` (see file doc). */
 const pendingFilters: Ref<SearchFilter[]> = ref([]);
 
+/** Extra filter values shown in the menu; the source of truth while there's no live controller. */
+const extraInput: Ref<SearchExtraFilters> = ref({});
+
+/** Authors to pick from, reloaded each time the menu opens. */
+const authors: Ref<IBookAuthor[]> = ref([]);
+
+const extraSelects = computed(() => [
+	{
+		field: "languageCode" as const,
+		label: t(AppLabels.LANGUAGE),
+		items: applicationService.getLanguages().map((l) => ({title: l.getLanguageName(), value: l.getLanguageCode()}))
+	},
+	{
+		field: "formatId" as const,
+		label: t(AppLabels.FORMAT),
+		items: applicationService.getFormats().map((f) => ({title: f.getFormatName(), value: f.getFormatId()}))
+	},
+	{
+		field: "locationId" as const,
+		label: t(AppLabels.LOCATION),
+		items: applicationService.getLocations().map((l) => ({title: l.getName(), value: l.getId()}))
+	}
+]);
+
+const yearFields = computed(() => [
+	{field: "yearFrom" as const, label: t(AppLabels.YEAR_FROM)},
+	{field: "yearTo" as const, label: t(AppLabels.YEAR_TO)}
+]);
+
+function applyExtra(changes: SearchExtraFilters) {
+	extraInput.value = {...extraInput.value, ...changes};
+
+	const controller = activeSearchController.value;
+	if (controller) {
+		controller.setExtraFilters(changes);
+		return;
+	}
+
+	router.push(searchRoute.getPathForFilters(draftFilters()));
+}
+
+/** @returns Everything currently picked in the menu, for navigating to the library page. */
+function draftFilters() {
+	return {
+		filters: pendingFilters.value,
+		dateFrom: dateFromInput.value || null,
+		dateTo: dateToInput.value || null,
+		categoryId: categoryInput.value,
+		extra: extraInput.value
+	};
+}
+
 const filterOptions = computed(() => [
 	{title: t(AppLabels.NO_STOCK_FILTER), value: SearchFilter.NO_STOCK},
 	{title: t(AppLabels.HAS_STOCK_FILTER), value: SearchFilter.HAS_STOCK},
@@ -124,14 +222,17 @@ const filterOptions = computed(() => [
 	] : []),
 	{title: t(AppLabels.RECENT_FILTER), value: SearchFilter.RECENT},
 	{title: t(AppLabels.WANT_TO_READ), value: SearchFilter.WANT_TO_READ},
-	{title: t(AppLabels.CURRENTLY_READING), value: SearchFilter.CURRENTLY_READING}
+	{title: t(AppLabels.CURRENTLY_READING), value: SearchFilter.CURRENTLY_READING},
+	{title: t(AppLabels.READ), value: SearchFilter.READ},
+	{title: t(AppLabels.HAS_EBOOK_FILTER), value: SearchFilter.HAS_EBOOK},
+	{title: t(AppLabels.UNCATEGORIZED), value: SearchFilter.NO_CATEGORY}
 ]);
 
 const hasActiveFilters = computed(() => {
 	if (activeSearchController.value) {
 		return activeSearchController.value.hasActiveFilters();
 	}
-	return pendingFilters.value.length > 0 || categoryInput.value !== null;
+	return pendingFilters.value.length > 0 || categoryInput.value !== null || Object.values(extraInput.value).some(Boolean);
 });
 
 function isFilterActive(filter: SearchFilter): boolean {
@@ -158,12 +259,7 @@ function toggleFilter(filter: SearchFilter) {
 		? pendingFilters.value.filter((f) => f !== filter)
 		: [...pendingFilters.value, filter];
 
-	router.push(searchRoute.getPathForFilters({
-		filters: pendingFilters.value,
-		dateFrom: dateFromInput.value,
-		dateTo: dateToInput.value,
-		categoryId: categoryInput.value
-	}));
+	router.push(searchRoute.getPathForFilters(draftFilters()));
 }
 
 function applyCategory(categoryId: number | null) {
@@ -173,12 +269,7 @@ function applyCategory(categoryId: number | null) {
 		return;
 	}
 
-	router.push(searchRoute.getPathForFilters({
-		filters: pendingFilters.value,
-		dateFrom: dateFromInput.value,
-		dateTo: dateToInput.value,
-		categoryId
-	}));
+	router.push(searchRoute.getPathForFilters({...draftFilters(), categoryId}));
 }
 
 // Reset the draft filters/dates/category to whatever's actually active each
@@ -186,15 +277,18 @@ function applyCategory(categoryId: number | null) {
 // page, or a blank slate (not last page's leftover picks) everywhere else.
 watch(filterMenu, (open) => {
 	if (!open) return;
+	api.authors.getAuthors().then((data) => authors.value = data);
 	if (activeSearchController.value) {
 		dateFromInput.value = activeSearchController.value.getDateFrom();
 		dateToInput.value = activeSearchController.value.getDateTo();
 		categoryInput.value = activeSearchController.value.getCategoryId();
+		extraInput.value = {...activeSearchController.value.getExtraFilters()};
 	} else {
 		pendingFilters.value = [];
 		dateFromInput.value = null;
 		dateToInput.value = null;
 		categoryInput.value = null;
+		extraInput.value = {};
 	}
 });
 
@@ -203,12 +297,7 @@ function applyDateRange() {
 	if (controller) {
 		controller.setDateRange(dateFromInput.value || null, dateToInput.value || null);
 	} else {
-		router.push(searchRoute.getPathForFilters({
-			filters: pendingFilters.value,
-			dateFrom: dateFromInput.value || null,
-			dateTo: dateToInput.value || null,
-			categoryId: categoryInput.value
-		}));
+		router.push(searchRoute.getPathForFilters(draftFilters()));
 	}
 	filterMenu.value = false;
 }

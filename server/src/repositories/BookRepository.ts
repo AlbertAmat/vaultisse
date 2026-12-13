@@ -110,6 +110,18 @@ export class BookRepository {
                     conditions.push(`brs.status = ${ReadingStatusEnum.CURRENTLY_READING}`);
                     break;
                 }
+                case SearchFilter.READ: {
+                    conditions.push(`brs.status = ${ReadingStatusEnum.READ}`);
+                    break;
+                }
+                case SearchFilter.HAS_EBOOK: {
+                    conditions.push(`EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = books.id)`);
+                    break;
+                }
+                case SearchFilter.NO_CATEGORY: {
+                    conditions.push(`books.category_id IS NULL`);
+                    break;
+                }
             }
         }
 
@@ -118,6 +130,26 @@ export class BookRepository {
         }
         if (filter.dateTo) {
             conditions.push(`books.date_created < $${params.push(filter.dateTo)}::date + INTERVAL '1 day'`);
+        }
+
+        const extra = filter.extra ?? {};
+        if (extra.authorId) {
+            conditions.push(`EXISTS (SELECT 1 FROM book_authors ba WHERE ba.book_id = books.id AND ba.author_id = $${params.push(extra.authorId)})`);
+        }
+        if (extra.languageCode) {
+            conditions.push(`books.language_code = $${params.push(extra.languageCode)}`);
+        }
+        if (extra.formatId) {
+            conditions.push(`books.format_id = $${params.push(extra.formatId)}`);
+        }
+        if (extra.locationId) {
+            conditions.push(`EXISTS (SELECT 1 FROM book_stocks bs WHERE bs.book_id = books.id AND bs.location_id = $${params.push(extra.locationId)})`);
+        }
+        if (extra.yearFrom) {
+            conditions.push(`EXTRACT(YEAR FROM books.published_date) >= $${params.push(extra.yearFrom)}`);
+        }
+        if (extra.yearTo) {
+            conditions.push(`EXTRACT(YEAR FROM books.published_date) <= $${params.push(extra.yearTo)}`);
         }
 
         if (conditions.length > 0) {
@@ -132,7 +164,9 @@ export class BookRepository {
 
         // Names are unstructured: use "Last, First" or the final word, and
         // the alphabetically first surname when a book has multiple authors.
-        const authorName = "BTRIM(REGEXP_REPLACE(authors.name, '[[:space:]]+', ' ', 'g'))";
+        const collapsedName = "BTRIM(REGEXP_REPLACE(authors.name, '[[:space:]]+', ' ', 'g'))";
+        // "Kurt Vonnegut Jr." sorts under Vonnegut.
+        const authorName = `REGEXP_REPLACE(${collapsedName}, ',? (jr|sr|ii|iii|iv)\\.?$', '', 'i')`;
         const authorLastName = `MIN(NULLIF(LOWER(BTRIM(CASE
             WHEN POSITION(',' IN ${authorName}) > 0 THEN SPLIT_PART(${authorName}, ',', 1)
             ELSE REGEXP_REPLACE(${authorName}, '^.* ', '')

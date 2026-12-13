@@ -41,6 +41,7 @@ const getBookController = lazy(() => new BookController(appService.getDatabasePo
  * GET /book/search
  * ------------------
  * Paginated/filterable/sortable book search, each row carrying its author list.
+ * Optional narrowing params: `author`, `format`, `location` (ids), `language` (code), `year_from`, `year_to` (publication year).
  *
  * Auth: required. Query: `?query=hobbit&category_id=1,2&page=0&filters=recent,hasStock&date_from=2026-01-01&date_to=2026-01-31&sort=nameAsc`
  * (all optional; `page` is 0-indexed, 50 rows per page).

@@ -1,3 +1,4 @@
+import type {SearchExtraFilters} from "@vaultisse/types/search/SearchExtraFilters";
 import {BookStockStatusEnum} from "@vaultisse/types/book/IBookStock";
 import {ReadingStatusEnum} from "@vaultisse/types/book/IReadingStatus";
 import {SortType} from "@vaultisse/types/search/SortType";
@@ -24,6 +25,7 @@ export interface BookSearchFilter {
     filters: string[];
     dateFrom?: string;
     dateTo?: string;
+    extra?: SearchExtraFilters;
     sort: SortType;
     page: number;
 }

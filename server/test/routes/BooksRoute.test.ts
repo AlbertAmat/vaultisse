@@ -691,3 +691,57 @@ describe("book stock lifecycle", () => {
         expect(res.status).toBe(404);
     });
 });
+
+describe("GET /book/search (filters and sorting)", () => {
+    const search = async (params: string): Promise<string[]> => {
+        const res = await user.agent.get(`/api/rest/book/search?${params}`);
+        expect(res.status).toBe(200);
+        return res.body.books.map((b: {name: string}) => b.name);
+    };
+
+    /** One book per name, each with its own author. */
+    const seed = async () => {
+        const vaultId = (await appService.getDatabasePool().query("SELECT vault_id FROM books WHERE id = $1",
+            [(await user.agent.post("/api/rest/book").field("name", "No author")).body])).rows[0].vault_id;
+        const ids: Record<string, {book: number; author: number}> = {};
+        for (const [book, author] of [["A", "Ursula Zimmer"], ["B", "Adams, Zoe"], ["C", "Kurt Vonnegut Jr."]]) {
+            const bookId = (await user.agent.post("/api/rest/book").field("name", book)).body;
+            const authorId = (await appService.getDatabasePool().query("INSERT INTO authors (name, vault_id) VALUES ($1, $2) RETURNING id", [author, vaultId])).rows[0].id;
+            await appService.getDatabasePool().query("INSERT INTO book_authors (book_id, author_id, vault_id) VALUES ($1, $2, $3)", [bookId, authorId, vaultId]);
+            ids[book] = {book: bookId, author: authorId};
+        }
+        return ids;
+    };
+
+    it("ignores name suffixes and reads \"Last, First\" when sorting by author", async () => {
+        await seed();
+        expect(await search("sort=AUTHOR_LAST_NAME_ASC")).toEqual(["B", "C", "A", "No author"]);
+        expect(await search("sort=AUTHOR_LAST_NAME_DESC")).toEqual(["A", "C", "B", "No author"]);
+    });
+
+    it("filters by author, language and publication year", async () => {
+        const ids = await seed();
+        await appService.getDatabasePool().query("UPDATE books SET language_code = 'ca', published_date = '1990-06-01' WHERE id = $1", [ids.A.book]);
+
+        expect(await search(`author=${ids.C.author}`)).toEqual(["C"]);
+        expect(await search("language=ca")).toEqual(["A"]);
+        expect(await search("year_from=1990&year_to=1990")).toEqual(["A"]);
+        expect(await search("year_from=1991")).toEqual([]);
+        expect(await search("filters=NO_CATEGORY&language=ca")).toEqual(["A"]);
+        expect(await search("filters=HAS_EBOOK")).toEqual([]);
+        expect(await search("filters=READ")).toEqual([]);
+    });
+
+    it("ignores malformed values", async () => {
+        await seed();
+        expect(await search("author=abc&format=-1&location=1.5&language=xyz&year_from=99999&sort=PUBLISHED_NEWEST")).toHaveLength(4);
+        expect(await search("sort=CATEGORY_ASC&sort=DROP")).toHaveLength(4);
+    });
+
+    it("never returns another vault's books for a foreign author id", async () => {
+        const ids = await seed();
+        const otherUser = await createAuthenticatedUser(app);
+        const res = await otherUser.agent.get(`/api/rest/book/search?author=${ids.A.author}`);
+        expect(res.body.books).toEqual([]);
+    });
+});

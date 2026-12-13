@@ -1,4 +1,4 @@
--- Upgrade to v1.3.12 - additional library search sort labels.
+-- Upgrade to v1.3.12 - library search sort and filter labels.
 -- Brings an already-installed database in line with databaseSchema.sql.
 -- (New installs should use databaseSchema.sql directly and skip this file.)
 
@@ -63,3 +63,36 @@ VALUES ('en', 'SORT_AUTHOR_LAST_NAME_ASC', 'Author last name (A-Z)'),
        ('de', 'SORT_PAGES_DESC', 'Seitenzahl (meiste zuerst)'),
        ('de', 'SORT_CATEGORY_ASC', 'Kategorie (A-Z)'),
        ('de', 'SORT_CATEGORY_DESC', 'Kategorie (Z-A)');
+
+-- Labels for the new library search filters.
+INSERT INTO app_labels (language, code, text)
+VALUES ('en', 'HAS_EBOOK_FILTER', 'Has ebook'),
+       ('en', 'PUBLICATION_YEAR_FILTER', 'Publication year'),
+       ('en', 'YEAR_FROM', 'From year'),
+       ('en', 'YEAR_TO', 'To year'),
+       ('en', 'AUTHOR_FILTER', 'Author'),
+       ('ca', 'HAS_EBOOK_FILTER', 'Amb llibre electrònic'),
+       ('ca', 'PUBLICATION_YEAR_FILTER', 'Any de publicació'),
+       ('ca', 'YEAR_FROM', 'Des de l''any'),
+       ('ca', 'YEAR_TO', 'Fins a l''any'),
+       ('ca', 'AUTHOR_FILTER', 'Autor'),
+       ('es', 'HAS_EBOOK_FILTER', 'Con libro electrónico'),
+       ('es', 'PUBLICATION_YEAR_FILTER', 'Año de publicación'),
+       ('es', 'YEAR_FROM', 'Desde el año'),
+       ('es', 'YEAR_TO', 'Hasta el año'),
+       ('es', 'AUTHOR_FILTER', 'Autor'),
+       ('it', 'HAS_EBOOK_FILTER', 'Con ebook'),
+       ('it', 'PUBLICATION_YEAR_FILTER', 'Anno di pubblicazione'),
+       ('it', 'YEAR_FROM', 'Dall''anno'),
+       ('it', 'YEAR_TO', 'All''anno'),
+       ('it', 'AUTHOR_FILTER', 'Autore'),
+       ('fr', 'HAS_EBOOK_FILTER', 'Avec livre numérique'),
+       ('fr', 'PUBLICATION_YEAR_FILTER', 'Année de publication'),
+       ('fr', 'YEAR_FROM', 'De l''année'),
+       ('fr', 'YEAR_TO', 'À l''année'),
+       ('fr', 'AUTHOR_FILTER', 'Auteur'),
+       ('de', 'HAS_EBOOK_FILTER', 'Mit E-Book'),
+       ('de', 'PUBLICATION_YEAR_FILTER', 'Erscheinungsjahr'),
+       ('de', 'YEAR_FROM', 'Ab Jahr'),
+       ('de', 'YEAR_TO', 'Bis Jahr'),
+       ('de', 'AUTHOR_FILTER', 'Autor');

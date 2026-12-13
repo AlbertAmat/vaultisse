@@ -284,9 +284,11 @@ unavailable" without fetching the file.
   Author sorting approximates the surname using the last word, or the text
   before a comma in `Last, First` names. For multiple authors, it uses the
   alphabetically first surname, retaining the full author list in results.
-  Compound surnames and suffixes are not specially parsed. Category grouping
+  Suffixes such as "Jr." are ignored; compound surnames are not specially parsed. Category grouping
   remains a display option and orders sections alphabetically independently
   of the selected sort.
+- **Single-value filters:** `author`, `format`, `location` (ids), `language`
+  (two-letter code), `year_from` and `year_to` (publication year).
 - **`filters`** (comma-separated `SearchFilter` values) layer on top:
 
   | Filter | Meaning |
@@ -295,6 +297,9 @@ unavailable" without fetching the file.
   | `HAS_STOCK` | Books with at least one stock entry. |
   | `ON_LOAN` | Books with at least one stock currently `BOOKED`. |
   | `RECENT` | Added in the last 30 days. |
+  | `READ` | Marked as read by the caller. |
+  | `HAS_EBOOK` | At least one ebook file attached. |
+  | `NO_CATEGORY` | No category. |
 
 - **`GET /book/counters`** - four cheap counts (`total`, `recent`, `onLoan`,
   `noStock`) powering the left nav's Library quick filters

@@ -91,10 +91,24 @@ export class BookController {
             ? (Array.isArray(category_id) ? category_id.map(Number) : String(category_id).split(',').map(Number))
             : undefined;
 
+        // Anything that isn't a positive whole number in range is ignored.
+        const positiveInt = (value: unknown, max = 2147483647): number | undefined => {
+            const parsed = Number(value);
+            return Number.isInteger(parsed) && parsed > 0 && parsed <= max ? parsed : undefined;
+        };
+        const extra = {
+            authorId: positiveInt(req.query.author),
+            languageCode: typeof req.query.language === "string" && /^[a-z]{2}$/.test(req.query.language) ? req.query.language : undefined,
+            formatId: positiveInt(req.query.format),
+            locationId: positiveInt(req.query.location),
+            yearFrom: positiveInt(req.query.year_from, 9999),
+            yearTo: positiveInt(req.query.year_to, 9999),
+        };
+
         try {
             const vaultId = appService.getSessionVault(req);
             const result = await new BookService(this.pool).searchBooks(vaultId, {
-                query, categoryId, filters, dateFrom, dateTo, sort, page,
+                query, categoryId, filters, dateFrom, dateTo, extra, sort, page,
             }, appService.getSessionUser(req));
             res.status(200).json(result);
         } catch (err: any) {

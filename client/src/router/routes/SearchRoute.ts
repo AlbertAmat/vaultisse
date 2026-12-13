@@ -1,5 +1,6 @@
 import {ARoute} from "@/router/ARoute";
 import {SearchFilter} from "@vaultisse/types/search/SearchFilter";
+import type {SearchExtraFilters} from "@vaultisse/types/search/SearchExtraFilters";
 
 /** Route to the book search/library view (`/app/library/search`), with an optional preset query string. */
 export class SearchRoute extends ARoute {
@@ -24,6 +25,33 @@ export class SearchRoute extends ARoute {
 
     /** Query string param name the search view reads its initial "added on/before" date filter from (YYYY-MM-DD). */
     public static DATE_TO_QUERY_PARAM = "date_to";
+
+    /** Query string param name of each `SearchExtraFilters` field. */
+    public static EXTRA_QUERY_PARAMS: Record<keyof SearchExtraFilters, string> = {
+        authorId: "author",
+        languageCode: "language",
+        formatId: "format",
+        locationId: "location",
+        yearFrom: "year_from",
+        yearTo: "year_to",
+    };
+
+    /**
+     * @param query The current route's query string params.
+     * @returns The `SearchExtraFilters` they carry.
+     */
+    public readExtraFilters(query: Record<string, unknown>): SearchExtraFilters {
+        const read = (field: keyof SearchExtraFilters) => query[SearchRoute.EXTRA_QUERY_PARAMS[field]];
+        const num = (field: keyof SearchExtraFilters) => Number(read(field)) || null;
+        return {
+            authorId: num("authorId"),
+            languageCode: read("languageCode") ? String(read("languageCode")) : null,
+            formatId: num("formatId"),
+            locationId: num("locationId"),
+            yearFrom: num("yearFrom"),
+            yearTo: num("yearTo"),
+        };
+    }
 
     /** @returns The Vue Router route config for the search/library view. */
     public getRoute() {
@@ -67,7 +95,7 @@ export class SearchRoute extends ARoute {
      * to jump there pre-filtered from any other page.
      * @param options `filters`, `categoryId` and/or `dateFrom`/`dateTo` (YYYY-MM-DD) to apply; any omitted/empty/null one is left out of the URL entirely.
      */
-    public getPathForFilters(options: { filters?: SearchFilter[]; dateFrom?: string | null; dateTo?: string | null; categoryId?: number | null }) {
+    public getPathForFilters(options: { filters?: SearchFilter[]; dateFrom?: string | null; dateTo?: string | null; categoryId?: number | null; extra?: SearchExtraFilters }) {
         const params = new URLSearchParams();
 
         if (options.filters && options.filters.length > 0) {
@@ -81,6 +109,12 @@ export class SearchRoute extends ARoute {
         }
         if (options.dateTo) {
             params.set(SearchRoute.DATE_TO_QUERY_PARAM, options.dateTo);
+        }
+
+        for (const [field, value] of Object.entries(options.extra ?? {})) {
+            if (value) {
+                params.set(SearchRoute.EXTRA_QUERY_PARAMS[field as keyof SearchExtraFilters], String(value));
+            }
         }
 
         const queryString = params.toString();

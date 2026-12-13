@@ -19,5 +19,11 @@ export enum SearchFilter {
     /** Books on the user's "want to read" shelf (`reading_status` = WANT_TO_READ). */
     WANT_TO_READ="WANT_TO_READ",
     /** Books on the user's "currently reading" shelf (`reading_status` = CURRENTLY_READING). */
-    CURRENTLY_READING="CURRENTLY_READING"
+    CURRENTLY_READING="CURRENTLY_READING",
+    /** Books the user has marked as read (`reading_status` = READ). */
+    READ="READ",
+    /** Books with at least one ebook file attached. */
+    HAS_EBOOK="HAS_EBOOK",
+    /** Books without a category. */
+    NO_CATEGORY="NO_CATEGORY"
 }

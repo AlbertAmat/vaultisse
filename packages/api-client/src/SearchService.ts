@@ -2,6 +2,7 @@ import {ISearchResponse} from "@vaultisse/types/search/ISearchResponse";
 import type {AxiosInstance} from "axios";
 import {SearchFilter} from "@vaultisse/types/search/SearchFilter";
 import {SortType} from "@vaultisse/types/search/SortType";
+import type {SearchExtraFilters} from "@vaultisse/types/search/SearchExtraFilters";
 import {IBookCounters} from "@vaultisse/types/search/IBookCounters";
 
 /**
@@ -23,6 +24,7 @@ export class SearchService {
      * @param sort Sort order, defaults to name (A-Z) on the server if omitted.
      * @param dateFrom Restrict to books added on/after this date (YYYY-MM-DD), or null.
      * @param dateTo Restrict to books added on/before this date (YYYY-MM-DD), or null.
+     * @param extra Author/language/format/location/publication-year filters.
      * @returns A page of matching books plus pagination info.
      */
     public async searchBooks(
@@ -32,7 +34,8 @@ export class SearchService {
         filters: SearchFilter[],
         sort?: SortType | null,
         dateFrom?: string | null,
-        dateTo?: string | null
+        dateTo?: string | null,
+        extra: SearchExtraFilters = {}
     ): Promise<ISearchResponse> {
 
         const {data} = await this.http.get(`/book/search`, {
@@ -43,7 +46,13 @@ export class SearchService {
                 filters: filters.join(","),
                 sort: sort || undefined,
                 date_from: dateFrom || undefined,
-                date_to: dateTo || undefined
+                date_to: dateTo || undefined,
+                author: extra.authorId || undefined,
+                language: extra.languageCode || undefined,
+                format: extra.formatId || undefined,
+                location: extra.locationId || undefined,
+                year_from: extra.yearFrom || undefined,
+                year_to: extra.yearTo || undefined
             }
         })
 

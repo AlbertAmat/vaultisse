@@ -10,7 +10,8 @@ import {ref, Ref, shallowRef, ShallowRef, watch} from "vue";
 import BookItem from "@/model/book/BookItem";
 import {ISearchResponse} from "@vaultisse/types/search/ISearchResponse";
 import router from "@/router/Router";
-import {SearchRoute} from "@/router/routes/SearchRoute";
+import {SearchRoute, searchRoute} from "@/router/routes/SearchRoute";
+import type {SearchExtraFilters} from "@vaultisse/types/search/SearchExtraFilters";
 import {i18n} from "@/plugins/i18n/i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {SearchFilter} from "@vaultisse/types/search/SearchFilter";
@@ -38,6 +39,9 @@ export default class SearchController extends BaseController<ISearchResponse> {
 
     /** Restrict to books in this category, or null for every category. */
     private m_categoryId: Ref<number | null> = ref(null);
+
+    /** Author/language/format/location/publication-year filters. */
+    private m_extra: Ref<SearchExtraFilters> = ref({});
 
     /** Whether the results are currently rendered grouped by category (UI-only, not sent to the server). */
     private m_groupByCategory: Ref<boolean> = ref(false);
@@ -68,6 +72,7 @@ export default class SearchController extends BaseController<ISearchResponse> {
         this.m_dateTo.value = dateToParam ? String(dateToParam) : null;
         const categoryParam = params[SearchRoute.CATEGORY_QUERY_PARAM];
         this.m_categoryId.value = categoryParam ? Number(categoryParam) : null;
+        this.m_extra.value = searchRoute.readExtraFilters(params);
 
         // These route params can also be a plain router-link to this same
         // route with different values (quick filters, the global filter menu)
@@ -95,6 +100,12 @@ export default class SearchController extends BaseController<ISearchResponse> {
             this.m_page.value = 0;
             this.fetchBooks(true);
         });
+
+        watch(() => JSON.stringify(searchRoute.readExtraFilters(router.currentRoute.value.query)), () => {
+            this.m_extra.value = searchRoute.readExtraFilters(router.currentRoute.value.query);
+            this.m_page.value = 0;
+            this.fetchBooks(true);
+        });
     }
 
     /**
@@ -119,7 +130,8 @@ export default class SearchController extends BaseController<ISearchResponse> {
             filters,
             SortType.NAME_ASC,
             dateFromParam ? String(dateFromParam) : null,
-            dateToParam ? String(dateToParam) : null
+            dateToParam ? String(dateToParam) : null,
+            searchRoute.readExtraFilters(params)
         )
     }
 
@@ -148,8 +160,13 @@ export default class SearchController extends BaseController<ISearchResponse> {
                 this.m_filters.value,
                 this.m_sort.value,
                 this.m_dateFrom.value,
-                this.m_dateTo.value
+                this.m_dateTo.value,
+                this.m_extra.value
             );
+
+            // The total drives the count chip and infinite scroll, so it has to follow the filters.
+            this.m_totalBooks.value = data.total;
+            this.m_limit = data.limit;
 
             if(clear) {
                 this.m_books.value = data.books.map((book) => new BookItem(book));
@@ -314,9 +331,25 @@ export default class SearchController extends BaseController<ISearchResponse> {
         this.setCategoryId(null);
     }
 
+    /** @returns The active author/language/format/location/publication-year filters. */
+    public getExtraFilters(): SearchExtraFilters {
+        return this.m_extra.value;
+    }
+
+    /**
+     * Change some of the extra filters, reset to page 0, and re-run the search from scratch.
+     * @param changes Fields to set; null clears one.
+     */
+    public setExtraFilters(changes: SearchExtraFilters) {
+        this.m_extra.value = {...this.m_extra.value, ...changes};
+        this.m_page.value = 0;
+        this.fetchBooks(true);
+    }
+
     /** @returns Whether any filter, upload-date range or category is currently active. */
     public hasActiveFilters(): boolean {
-        return this.m_filters.value.length > 0 || this.hasDateRange() || this.m_categoryId.value !== null;
+        return this.m_filters.value.length > 0 || this.hasDateRange() || this.m_categoryId.value !== null
+            || Object.values(this.m_extra.value).some(Boolean);
     }
 
     /** @returns Whether results are currently rendered grouped by category. */
