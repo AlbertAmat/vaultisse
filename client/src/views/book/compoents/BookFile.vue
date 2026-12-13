@@ -129,46 +129,89 @@ import {appSnackbarController, SnackbarType} from "@/components/appSnackbar/AppS
 /** Hides catalog-editing actions for roles that can't edit the catalog (readonly, borrower). */
 const canEditCatalog = applicationService.canEditCatalog();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/**
+ * Props of the component.
+ */
 interface Props {
+	/** The book whose e-book files are listed. */
 	book: Book;
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** True while a file is being uploaded. */
 const loading: Ref<boolean> = ref(false);
+/** Id of the file being deleted (spinner), or null. */
 const deleteLoadingId: Ref<number | null> = ref(null);
+/** The hidden file input, clicked programmatically by the upload button. */
 const fileInput = ref<HTMLInputElement | null>(null);
+/** The file opened in the preview, or null. */
 const previewFile: Ref<IBookFile | null> = ref(null);
 
+/**
+ * Largest accepted upload size in bytes.
+ */
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB, matches the server-side limit
 
+/** The book's files. */
 const files = computed(() => props.book.getFiles());
 
+/**
+ * Icon for a file by its type (epub, pdf, other).
+ * @param file The file.
+ * @returns A Material Design icon name.
+ */
 function fileIcon(file: IBookFile): string {
 	if (file.file_type === "epub") return "mdi-book-open-page-variant-outline";
 	if (file.file_type === "pdf") return "mdi-file-pdf-box";
 	return "mdi-tablet";
 }
 
+/**
+ * URL the file is downloaded from.
+ * @param file The file.
+ * @returns The download URL.
+ */
 function downloadUrl(file: IBookFile): string {
 	return `${PATH_PREFIX}/book/${props.book.getId()}/file/${file.id}/download`;
 }
 
+/**
+ * Human-readable file size.
+ * @param file The file.
+ * @returns The size in KB or MB.
+ */
 function formattedSize(file: IBookFile): string {
 	const kb = file.file_size / 1024;
 	return kb < 1024 ? `${kb.toFixed(0)} KB` : `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/**
+ * Upload date in the user's locale.
+ * @param file The file.
+ * @returns The formatted date.
+ */
 function formattedDate(file: IBookFile): string {
 	return new Date(file.date_created).toLocaleDateString();
 }
 
+/**
+ * Opens the browser's file picker.
+ */
 const triggerFileSelect = () => {
 	fileInput.value?.click();
 };
 
+/**
+ * Handles a file chosen in the picker and uploads it.
+ * @param event The change event of the file input.
+ */
 const handleFileSelect = (event: Event) => {
 	const target = event.target as HTMLInputElement;
 	if (target.files && target.files[0]) {
@@ -177,6 +220,10 @@ const handleFileSelect = (event: Event) => {
 	target.value = "";
 };
 
+/**
+ * Handles a file dropped on the drop zone and uploads it.
+ * @param event The drop event.
+ */
 const handleDrop = (event: DragEvent) => {
 	const files = event.dataTransfer?.files;
 	if (files && files[0]) {
@@ -184,6 +231,10 @@ const handleDrop = (event: DragEvent) => {
 	}
 };
 
+/**
+ * Validates the type (epub, pdf, mobi, azw3) and size, then uploads the file to the book.
+ * @param selectedFile The file to upload.
+ */
 async function loadFile(selectedFile: File) {
 	const name = selectedFile.name.toLowerCase();
 	if (!name.endsWith(".epub") && !name.endsWith(".pdf") && !name.endsWith(".mobi") && !name.endsWith(".azw3")) {
@@ -204,6 +255,10 @@ async function loadFile(selectedFile: File) {
 	}
 }
 
+/**
+ * Asks for confirmation, then deletes a file of the book.
+ * @param file The file to delete.
+ */
 async function removeFile(file: IBookFile) {
 	confirmationDialogController.showDialog(
 		t(AppLabels.DELETE_FILE),

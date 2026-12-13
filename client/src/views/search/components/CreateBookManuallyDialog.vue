@@ -114,20 +114,31 @@ import {applicationService} from "@/service/ApplicationService";
 import {BookStockStatusEnum} from "@vaultisse/types/book/IBookStock";
 
 
+/**
+ * Props of the dialog.
+ */
 interface Props {
+	/** Whether the dialog is open (`v-model`). */
 	modelValue: boolean
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/**
+ * Events emitted by the dialog.
+ */
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: boolean): void
 }>()
 
 /**
- *
+ * Two-way binding of the dialog's open state.
  */
 const dialog = computed({
 	get() {
@@ -139,13 +150,17 @@ const dialog = computed({
 });
 
 /**
- *
+ * True while the book is being created.
  */
 const loading: Ref<boolean> = ref(false);
 
+/** Title of the new book. */
 const name: Ref<string> = ref("");
+/** Description of the new book. */
 const description: Ref<string> = ref("");
+/** ISBN of the new book (optional). */
 const isbn: Ref<string> = ref("");
+/** Cover image chosen by the user, if any. */
 const image: Ref<File | undefined> = ref(undefined);
 
 /**
@@ -154,6 +169,9 @@ const image: Ref<File | undefined> = ref(undefined);
  */
 const selectedLocation: Ref<number | null> = ref(applicationService.getDefaultLocation()?.getId() ?? null);
 
+/**
+ * Items of the location dropdown (`value` = id, `title` = name).
+ */
 const locations = computed(() => {
 	return applicationService.getLocations().map((location) => {
 		return {
@@ -193,11 +211,19 @@ const isbnValidationRule = computed(() => {
 	};
 });
 
+/**
+ * The kind of input a form field is rendered as.
+ */
 enum FIELD_TYPE {
+	/** Single-line text input. */
 	TEXT_FIELD,
+	/** Multi-line text area. */
 	TEXT_AREA,
 }
 
+/**
+ * The form fields rendered by the dialog: label, bound value, input type and validation rules.
+ */
 const fields: Array<{ label: string, model: Ref<any>, type: FIELD_TYPE, rules?: any }> = [
 	{
 		label: t(AppLabels.NAME),
@@ -218,12 +244,16 @@ const fields: Array<{ label: string, model: Ref<any>, type: FIELD_TYPE, rules?: 
 ]
 
 /**
- *
+ * Disables the add button while saving or when the title is empty.
  */
 const disableButton = computed(() => {
 	return loading.value || name.value.trim().length === 0;
 })
 
+/**
+ * Creates the book (with optional cover), adds one available copy at the chosen location, opens the
+ * book's page and closes the dialog.
+ */
 async function addBook() {
 	try {
 		loading.value = true;
@@ -239,6 +269,7 @@ async function addBook() {
 	}
 }
 
+/** Rejects a file that is not an image: shows an error and clears the field. */
 watch(() => image.value, (img) => {
 	if(img && !img.type.startsWith("image/")) {
 		appSnackbarController.show({message: t(AppLabels.ONLY_IMAGES_ALLOWED), type: SnackbarType.ERROR})

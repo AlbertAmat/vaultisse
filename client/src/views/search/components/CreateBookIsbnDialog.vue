@@ -184,20 +184,31 @@ import {AppError} from "@vaultisse/types/AppError";
 import {applicationService} from "@/service/ApplicationService";
 import {BookStockStatusEnum} from "@vaultisse/types/book/IBookStock";
 
+/**
+ * Props of the dialog.
+ */
 interface Props {
+	/** Whether the dialog is open (`v-model`). */
 	modelValue: boolean
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/**
+ * Events emitted by the dialog.
+ */
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: boolean): void
 }>()
 
 /**
- *
+ * Two-way binding of the dialog's open state.
  */
 const dialog = computed({
 	get() {
@@ -209,45 +220,50 @@ const dialog = computed({
 });
 
 /**
- *
+ * ISBNs currently being looked up and created.
  */
 const loadingIsbnCode: Ref<string[]> = ref([]);
 
 /**
- *
+ * ISBNs for which creating the book failed with an error.
  */
 const errorIsbnCode: Ref<string[]> = ref([]);
 
 /**
- *
+ * ISBNs the book lookup service could not find.
  */
 const notFoundIsbnCode: Ref<string[]> = ref([]);
 
 /**
- *
+ * True while the queued ISBNs are being processed.
  */
 const loading: Ref<boolean> = ref(false);
 
+/** The ISBN typed or scanned in the input field. */
 const isbnCode: Ref<string> = ref("");
 
 /**
- *
+ * The queue of valid ISBNs waiting to be created.
  */
 const isbnCodeList: Ref<string[]> = ref([]);
+/** ISBNs whose book was created successfully. */
 const createdBooks: Ref<string[]> = ref([]);
 
 /**
- *
+ * Disables the add button while a lookup runs or when the queue is empty.
  */
 const disableButton = computed(() => {
 	return loadingIsbnCode.value.length > 0 || isbnCodeList.value.length == 0
 })
 
 /**
- *
+ * Location the new books' copies are stored in; defaults to the vault's default location.
  */
 const selectedLocation: Ref<number | null> = ref(applicationService.getDefaultLocation()?.getId() ?? null);
 
+/**
+ * Items of the location dropdown (`value` = id, `title` = name).
+ */
 const locations = computed(() => {
 	return applicationService.getLocations().map((location) => {
 		return {
@@ -257,6 +273,10 @@ const locations = computed(() => {
 	})
 })
 
+/**
+ * Called when the barcode scanner reads a code: queues it if it is a valid ISBN.
+ * @param value The scanned text.
+ */
 function addBarcodeValue(value: string) {
 	if(isValidIsbn(value)) {
 		isbnCode.value = value;
@@ -293,6 +313,9 @@ const isbnValidationRule = computed(() => {
 	};
 });
 
+/**
+ * Queues the typed ISBN if valid and clears the input.
+ */
 function handleEnter() {
 	if (isValidIsbn(isbnCode.value)) {
 		isbnCodeList.value.push(isbnCode.value);
@@ -300,10 +323,19 @@ function handleEnter() {
 	isbnCode.value = "";
 }
 
+/**
+ * Waits for the given time.
+ * @param ms Milliseconds to wait.
+ * @returns A promise that resolves after the delay.
+ */
 function delay(ms: number) {
 	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+/**
+ * Creates a book for each queued ISBN one by one (1.5 s apart, to be gentle with the lookup
+ * service). With a single ISBN the new book's page opens; when all succeed the dialog closes.
+ */
 async function addBooks() {
 	errorIsbnCode.value = [];
 	notFoundIsbnCode.value = [];
@@ -346,6 +378,7 @@ async function addBooks() {
 	}
 }
 
+/** Resets the form when the dialog closes. */
 watch(() => dialog.value, () => {
 	if (!dialog.value) {
 		isbnCode.value = "";
