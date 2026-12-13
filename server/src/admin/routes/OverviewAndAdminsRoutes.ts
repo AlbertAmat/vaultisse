@@ -35,11 +35,19 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
     const admins = new AdminUserRepository(pool);
     const charts = new ChartsRepository(pool);
 
+    /**
+     * `GET /api/admin/overview` - Headline counts of the platform plus the sign-ups and logins of
+     * the last days, for the dashboard.
+     */
     router.get("/overview", handle(async (_req, res) => {
         const [counts, signups, logins] = await Promise.all([platform.overview(), platform.signupsPerDay(29), platform.loginsPerDay(13)]);
         res.json({counts, signups, logins});
     }));
 
+    /**
+     * `GET /api/admin/overview/charts?days=` - Data of the dashboard charts for one of the allowed
+     * periods.
+     */
     router.get("/overview/charts", handle(async (req, res) => {
         const days = req.query.days === undefined ? 30 : Number(req.query.days);
         if (!CHART_PERIODS.includes(days)) {
@@ -48,6 +56,10 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
         res.json(await charts.charts(days));
     }));
 
+    /**
+     * `GET /api/admin/admins/sessions` - Live console sessions: all of them for a superadmin, only
+     * the caller's own for a read-only admin.
+     */
     router.get("/admins/sessions", handle(async (req, res) => {
         // A read-only admin sees their own sessions only.
         const rows = await admins.listLiveSessions(new Date(Date.now() - SESSION_IDLE_MS), req.admin!.role === "superadmin" ? undefined : req.admin!.id);
@@ -57,6 +69,10 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
         })});
     }));
 
+    /**
+     * `POST /api/admin/admins/sessions/:id/revoke` - Ends another console session (superadmin only,
+     * needs recent re-authentication). The caller's current session cannot be revoked this way.
+     */
     router.post("/admins/sessions/:id/revoke", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         if (id === req.admin!.sessionId) {
@@ -70,6 +86,9 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
         res.json({message: "Session ended."});
     }));
 
+    /**
+     * `GET /api/admin/admins` - Lists the admins with their password expiry state.
+     */
     router.get("/admins", handle(async (_req, res) => {
         res.json({items: (await auth.list()).map((admin) => {
             const expiry = auth.passwordExpiry(admin.passwordChangedAt);
@@ -77,12 +96,20 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
         })});
     }));
 
+    /**
+     * `POST /api/admin/admins` - Creates an admin who must change the password at the first sign-in
+     * (superadmin only, needs recent re-authentication).
+     */
     router.post("/admins", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const admin = await auth.create({email: req.body?.email, name: req.body?.name, password: req.body?.password, role: req.body?.role ?? "readonly", mustChangePassword: true});
         await audit.record(req, "admin.create", {entityType: "admin", entityId: admin.id, entityLabel: admin.email, metadata: {role: admin.role}});
         res.status(201).json({admin});
     }));
 
+    /**
+     * `PATCH /api/admin/admins/:id` - Changes an admin's name, role or disabled flag (superadmin
+     * only, needs recent re-authentication).
+     */
     router.patch("/admins/:id", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const admin = await auth.update(req.admin!, id, {
@@ -93,6 +120,10 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
         res.json({admin});
     }));
 
+    /**
+     * `POST /api/admin/admins/:id/reset-2fa` - Removes an admin's two-factor so they enrol again at
+     * the next sign-in (superadmin only, needs recent re-authentication).
+     */
     router.post("/admins/:id/reset-2fa", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const admin = await auth.resetTwoFactor(id);
@@ -100,6 +131,10 @@ export function overviewAndAdminsRoutes(pool: Pool, auth: AdminAuthService, audi
         res.json({admin});
     }));
 
+    /**
+     * `DELETE /api/admin/admins/:id` - Deletes an admin (superadmin only, needs recent
+     * re-authentication); the last superadmin and oneself cannot be removed.
+     */
     router.delete("/admins/:id", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const removed = await auth.remove(req.admin!, idParam(req));
         await audit.record(req, "admin.delete", {entityType: "admin", entityId: removed.id, entityLabel: removed.email});

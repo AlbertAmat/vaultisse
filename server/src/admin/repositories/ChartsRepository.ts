@@ -2,28 +2,51 @@
 import {Pool} from "pg";
 import {VAULT_STORAGE_SQL} from "./PlatformRepository";
 
+/**
+ * Number of events on one calendar day, one point of a time series.
+ */
 export interface DayCount {
+    /** Calendar day as `YYYY-MM-DD`. */
     day: string;
+    /** Number of events that day. */
     count: number;
 }
 
+/**
+ * Everything the overview charts need, computed for one look-back window.
+ */
 export interface ChartsData {
+    /** Size of the window in days. */
     days: number;
+    /** Number of accounts per status. */
     accountStatus: {active: number; pending: number; disabled: number; unverified: number};
+    /** Number of vaults per plan. */
     plans: {name: string; vaults: number}[];
+    /** The vaults that use the most storage (top 8). */
     topByStorage: {id: number; name: string; books: number; bytes: number}[];
+    /** The vaults with the most books (top 8). */
     topByBooks: {id: number; name: string; books: number; bytes: number}[];
+    /** Vaults created per day plus the running total. */
     growth: {day: string; added: number; total: number}[];
+    /** Account sign-ups per day. */
     signups: DayCount[];
+    /** Successful user sign-ins per day. */
     logins: DayCount[];
+    /** Failed sign-in attempts per day, split between users and admins. */
     failedLogins: {day: string; users: number; admins: number}[];
+    /** Emails sent and failed per day. */
     emails: {day: string; sent: number; failed: number}[];
     /** Sign-ins to this console: successful and failed attempts per day. */
     adminSignIns: {day: string; ok: number; failed: number}[];
+    /** Security events grouped by type. */
     securityByType: {type: string; total: number}[];
+    /** Vaults closest to their plan limit, with the limit that applies. */
     quota: {id: number; name: string; plan: string; percent: number; limiting: string}[];
 }
 
+/**
+ * Look-back windows, in days, offered for the charts.
+ */
 export const CHART_PERIODS = [7, 30, 90];
 
 /** Queries for the overview charts. */
@@ -61,6 +84,10 @@ export class ChartsRepository {
                FROM vault v LEFT JOIN plans p ON p.id = COALESCE(v.plan_id, (SELECT id FROM plans WHERE is_default))
               GROUP BY 1 ORDER BY 2 DESC, 1`)).rows;
         const vaultCols = `v.id, v.name, (SELECT COUNT(*)::int FROM books b WHERE b.vault_id = v.id) AS books, (${VAULT_STORAGE_SQL})::bigint AS bytes`;
+        /**
+         * Turns the `bytes` column of a vault query (returned by pg as a string for bigint) into a
+         * number.
+         */
         const toNumbers = (rows: any[]) => rows.map((r) => ({...r, bytes: Number(r.bytes)}));
         const topByStorage = toNumbers((await this.db.query(`SELECT * FROM (SELECT ${vaultCols} FROM vault v) t WHERE bytes > 0 ORDER BY bytes DESC LIMIT 8`)).rows);
         const topByBooks = toNumbers((await this.db.query(`SELECT * FROM (SELECT ${vaultCols} FROM vault v) t WHERE books > 0 ORDER BY books DESC LIMIT 8`)).rows);

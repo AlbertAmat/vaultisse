@@ -1,17 +1,31 @@
 /** Data access for `plans` (quota tiers assignable to vaults). */
 import {Pool} from "pg";
 
+/**
+ * A quota tier that can be assigned to vaults. A null limit means "unlimited".
+ */
 export interface PlanRow {
+    /** Primary key of the plan. */
     id: number;
+    /** Stable machine code of the plan (e.g. `free`). */
     code: string;
+    /** Display name. */
     name: string;
+    /** Maximum number of books per vault, or null for unlimited. */
     maxBooks: number | null;
+    /** Maximum number of members per vault, or null for unlimited. */
     maxMembers: number | null;
+    /** Maximum storage per vault in megabytes, or null for unlimited. */
     maxStorageMb: number | null;
+    /** True for the plan applied to vaults that have none assigned. */
     isDefault: boolean;
+    /** How many vaults currently use the plan. */
     vaultCount: number;
 }
 
+/**
+ * SELECT column list for a {@link PlanRow}; expects `plans` aliased `p`.
+ */
 const COLUMNS = `p.id, p.code, p.name, p.max_books AS "maxBooks", p.max_members AS "maxMembers",
                  p.max_storage_mb AS "maxStorageMb", p.is_default AS "isDefault",
                  (SELECT COUNT(*)::int FROM vault v WHERE v.plan_id = p.id) AS "vaultCount"`;

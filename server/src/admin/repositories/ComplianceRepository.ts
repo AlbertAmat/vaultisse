@@ -1,58 +1,127 @@
 /** Data access for the compliance page: control records, registers (policies, suppliers, risks, assets) and incidents. */
 import {Pool} from "pg";
 
+/**
+ * Kinds of entry kept in the compliance register.
+ */
 export type RegisterKind = "policy" | "supplier" | "risk" | "asset";
+/**
+ * Implementation state of a control: implemented, partly implemented, planned, or not applicable
+ * (which needs a justification).
+ */
 export type ControlStatus = "implemented" | "partial" | "planned" | "not_applicable";
+/**
+ * Severity scale of a security incident.
+ */
 export type Severity = "low" | "medium" | "high" | "critical";
+/**
+ * Lifecycle of a security incident, from detection to closure.
+ */
 export type IncidentStatus = "open" | "contained" | "resolved" | "closed";
 
+/**
+ * What an admin recorded about one control of the compliance catalog (the catalog itself lives in
+ * code).
+ */
 export interface ControlRecord {
+    /** Id of the control in the catalog. */
     controlId: string;
+    /** Declared state, or null when nothing was recorded yet. */
     status: ControlStatus | null;
+    /** Person or role responsible for the control. */
     owner: string | null;
+    /** Why the control is in this state; required for "not applicable". */
     justification: string | null;
+    /** Link to the evidence (policy, screenshot, report) supporting the control. */
     evidenceUrl: string | null;
+    /** When the control was last reviewed. */
     reviewedAt: Date | null;
+    /** Email of the admin who reviewed it. */
     reviewedBy: string | null;
+    /** Date (`YYYY-MM-DD`) the next review is due. */
     nextReviewAt: string | null;
 }
 
+/**
+ * An entry of the compliance register (a policy, supplier, risk or asset).
+ */
 export interface RegisterRow {
+    /** Primary key of the entry. */
     id: number;
+    /** Which register the entry belongs to. */
     kind: RegisterKind;
+    /** Name of the policy, supplier, risk or asset. */
     title: string;
+    /** Person or role responsible for it. */
     owner: string | null;
+    /** Lifecycle state of the entry. */
     status: "draft" | "active" | "retired";
+    /** Risk rating, used for risks and suppliers. */
     rating: "low" | "medium" | "high" | null;
+    /** Version label of a policy. */
     version: string | null;
+    /** Free-text description or notes. */
     details: string | null;
+    /** Link to the document or contract. */
     referenceUrl: string | null;
+    /** Date (`YYYY-MM-DD`) the entry was approved. */
     approvedAt: string | null;
+    /** Date (`YYYY-MM-DD`) the next review is due. */
     nextReviewAt: string | null;
+    /** When the entry was last changed. */
     updatedDate: Date;
 }
 
+/**
+ * A recorded security incident, including the data the GDPR breach notification needs.
+ */
 export interface IncidentRow {
+    /** Primary key of the incident. */
     id: number;
+    /** Short title. */
     title: string;
+    /** How serious the incident is. */
     severity: Severity;
+    /** Where the incident stands. */
     status: IncidentStatus;
+    /** When the incident was detected. */
     detectedAt: Date;
+    /** When it was resolved, or null while open. */
     resolvedAt: Date | null;
+    /** What happened. */
     description: string | null;
+    /** What was done in response. */
     actions: string | null;
+    /** What was learned, to avoid a repeat. */
     lessons: string | null;
+    /** Whether personal data was involved. */
     personalData: boolean;
+    /** When the supervisory authority was notified, if it was. */
     authorityNotifiedAt: Date | null;
+    /** When the affected users were notified, if they were. */
     usersNotifiedAt: Date | null;
+    /** Email of the admin who recorded it. */
     createdBy: string | null;
 }
 
+/**
+ * The fields a client may set on a register entry (everything but the generated ones).
+ */
 export type RegisterInput = Omit<RegisterRow, "id" | "updatedDate">;
+/**
+ * The fields a client may set on an incident (everything but the generated ones).
+ */
 export type IncidentInput = Omit<IncidentRow, "id" | "createdBy">;
 
+/**
+ * Column list for a {@link RegisterRow}; dates are formatted as `YYYY-MM-DD` strings.
+ */
 const REGISTER_COLUMNS = `id, kind, title, owner, status, rating, version, details, reference_url AS "referenceUrl",
     to_char(approved_at, 'YYYY-MM-DD') AS "approvedAt", to_char(next_review_at, 'YYYY-MM-DD') AS "nextReviewAt", updated_date AS "updatedDate"`;
+/**
+ * Column list for an {@link IncidentRow}; expects `incidents` aliased `i` and the creating admin as
+ * `a`.
+ */
 const INCIDENT_COLUMNS = `i.id, i.title, i.severity, i.status, i.detected_at AS "detectedAt", i.resolved_at AS "resolvedAt", i.description,
     i.actions, i.lessons, i.personal_data AS "personalData", i.authority_notified_at AS "authorityNotifiedAt",
     i.users_notified_at AS "usersNotifiedAt", a.email AS "createdBy"`;

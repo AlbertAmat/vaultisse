@@ -1,12 +1,21 @@
 /** Data access for `mail_log`, the record of emails the server sent (recipient, subject, outcome - never the body). */
 import {Pool} from "pg";
 
+/**
+ * One logged email: recipient, subject and outcome (the body is never stored).
+ */
 export interface MailLogEntry {
+    /** Primary key of the log entry. */
     id: number;
+    /** Recipient address. */
     toAddress: string;
+    /** Subject line. */
     subject: string;
+    /** Whether the mail server accepted the message. */
     status: "sent" | "failed";
+    /** Error text when the message failed. */
     error: string | null;
+    /** When the send was attempted. */
     createdDate: Date;
 }
 

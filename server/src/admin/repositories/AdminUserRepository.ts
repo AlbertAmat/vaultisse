@@ -2,19 +2,36 @@
 import crypto from "crypto";
 import {Pool} from "pg";
 
+/**
+ * Permission level of an admin: `superadmin` can change anything, `readonly` can only look.
+ */
 export type AdminRole = "superadmin" | "readonly";
 
+/**
+ * An admin account as the portal shows it, without any credential.
+ */
 export interface AdminUserRow {
+    /** Primary key of the admin. */
     id: number;
+    /** Login email, unique among admins. */
     email: string;
+    /** Display name. */
     name: string;
+    /** Permission level of the admin. */
     role: AdminRole;
+    /** True when the admin is blocked from signing in. */
     disabled: boolean;
+    /** True when the admin must choose a new password before doing anything else. */
     mustChangePassword: boolean;
+    /** Whether the admin receives the portal's notification emails. */
     notifyEmail: boolean;
+    /** Counter embedded in session tokens; incrementing it invalidates every token issued earlier. */
     tokenVersion: number;
+    /** Whether two-factor authentication is set up and active. */
     totpEnabled: boolean;
+    /** When the account was created. */
     createdDate: Date;
+    /** Last successful sign-in, or null if the admin never signed in. */
     lastLoginDate: Date | null;
     /** When the password was last set (the start of its lifetime). */
     passwordChangedAt: Date;
@@ -22,23 +39,40 @@ export interface AdminUserRow {
 
 /** An admin including the credentials needed to log in. */
 export interface AdminLoginRow extends AdminUserRow {
+    /** Password hash (never the plain password). */
     password: string;
     /** Hashes of the previous passwords, newest first (at most five). */
     passwordHistory: string[];
+    /** Encrypted TOTP secret, or null when two-factor is not set up. */
     totpSecret: string | null;
+    /** Time step of the last accepted TOTP code, so the same code cannot be replayed. */
     totpLastUsedStep: number | null;
+    /** Consecutive failed password/code attempts since the last success. */
     failedLoginCount: number;
+    /** While in the future the account is locked and sign-in is refused. */
     lockoutUntil: Date | null;
 }
 
+/**
+ * A signed-in session of an admin, tracked server side so it can be revoked and can idle out.
+ */
 export interface AdminSessionRow {
+    /** Primary key of the session (carried in the token). */
     id: number;
+    /** Owner of the session. */
     adminId: number;
+    /** When the session started. */
     createdDate: Date;
+    /** Last time the session was used; drives the idle timeout. */
     lastSeenDate: Date;
+    /** Until when a recent re-authentication unlocks dangerous actions, or null when it has to be asked again. */
     reauthUntil: Date | null;
 }
 
+/**
+ * Columns selected for an {@link AdminUserRow}, aliased to camelCase. Deliberately omits password,
+ * TOTP secret and lockout data.
+ */
 const PUBLIC_COLUMNS = `id, email, name, role, disabled, must_change_password AS "mustChangePassword", notify_email AS "notifyEmail", token_version AS "tokenVersion", totp_enabled AS "totpEnabled",
                         created_date AS "createdDate", last_login_date AS "lastLoginDate", password_changed_at AS "passwordChangedAt"`;
 

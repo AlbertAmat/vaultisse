@@ -15,6 +15,10 @@ import {ConflictError, ValidationError} from "../errors/DomainError";
 import {runMigrations} from "../migrate";
 import {AdminAuthService} from "./services/AdminAuthService";
 
+/**
+ * Command names handled by {@link runAdminCli}; `index.ts` uses the list to decide whether to
+ * run a CLI command instead of starting the servers.
+ */
 export const ADMIN_COMMANDS = ["admin:create", "admin:reset", "config:reset"];
 
 /**

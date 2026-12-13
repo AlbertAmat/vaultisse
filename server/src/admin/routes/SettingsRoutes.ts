@@ -24,10 +24,19 @@ import {findSetting} from "../services/settingsCatalog";
 export function settingsRoutes(audit: AdminAuditService): Router {
     const router = Router();
 
+    /**
+     * `GET /api/admin/settings` - Every editable setting grouped for the settings page; secrets are
+     * described but their values never returned.
+     */
     router.get("/settings", handle(async (_req, res) => {
         res.json({groups: appService.getSettings().describe()});
     }));
 
+    /**
+     * `PUT /api/admin/settings` - Saves a set of changed settings (superadmin only). A change that
+     * touches a secret, the mail or SSO setup or the log settings first needs recent
+     * re-authentication. Only the setting names are audited, never the values.
+     */
     router.put("/settings", requireSuperadmin, (req, res, next) => {
         // Touching a secret, the mail server or the single sign-on setup needs a fresh verification: that is how an
         // attacker with a stolen session would redirect logins or read mail (SMTP_HOST pointed at their own server
@@ -55,10 +64,19 @@ export function settingsRoutes(audit: AdminAuditService): Router {
     // a fresh password+code check, a typed confirmation, and a one-time code emailed to the admin.
     const reset = new ConfigResetService();
 
+    /**
+     * `POST /api/admin/settings/reset/request` - First step of the "reset all settings" danger
+     * zone: emails a one-time code to the admin (superadmin only, needs recent re-authentication).
+     */
     router.post("/settings/reset/request", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         res.json(await reset.request({id: req.admin!.id, email: req.admin!.email}));
     }));
 
+    /**
+     * `POST /api/admin/settings/reset/confirm` - Second step: after typing `RESET` and giving the
+     * emailed code, deletes every saved setting so the environment variables apply again, then
+     * notifies the other admins.
+     */
     router.post("/settings/reset/confirm", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         if (req.body?.confirm !== "RESET") {
             throw new ValidationError("Type RESET to confirm.");
@@ -80,6 +98,10 @@ export function settingsRoutes(audit: AdminAuditService): Router {
         res.json({completed: completedAt !== null, completedAt});
     }));
 
+    /**
+     * `POST /api/admin/onboarding/complete` - Marks the first-run guide as completed or skipped for
+     * everyone (superadmin only).
+     */
     router.post("/onboarding/complete", requireSuperadmin, handle(async (req, res) => {
         await appService.getSettings().plain().putPlain("ONBOARDING_COMPLETED_AT", new Date().toISOString());
         await audit.record(req, "onboarding.complete", {entityType: "settings"});
@@ -103,6 +125,10 @@ export function settingsRoutes(audit: AdminAuditService): Router {
         res.json(result);
     }));
 
+    /**
+     * `POST /api/admin/settings/test-email` - Sends a test email to the given address with the
+     * saved mail settings (superadmin only).
+     */
     router.post("/settings/test-email", requireSuperadmin, handle(async (req, res) => {
         const to = typeof req.body?.to === "string" ? req.body.to.trim() : "";
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
@@ -134,6 +160,10 @@ export function settingsRoutes(audit: AdminAuditService): Router {
         res.json({ok: error === null, error});
     }));
 
+    /**
+     * `GET /api/admin/system` - Basic runtime information (version, uptime, database reachability
+     * and latency, memory) and the bootstrap configuration that only environment variables control.
+     */
     router.get("/system", handle(async (_req, res) => {
         const started = Date.now();
         let database = "ok";

@@ -24,9 +24,24 @@ import {requireFreshAuth, requireSuperadmin} from "../middleware";
 import {AdminAuditService} from "../services/AdminAuditService";
 import {WEBHOOK_EVENTS, WebhookKind, WebhookTarget} from "../services/WebhookService";
 
+/**
+ * Kinds of webhook endpoint the portal can notify.
+ */
 const KINDS: WebhookKind[] = ["slack", "discord", "telegram", "generic"];
 
+/**
+ * Extracts the delivery target (URL, bot token, chat id, signing secret) from a request body,
+ * ignoring blank values.
+ *
+ * @param body Parsed JSON body.
+ * @returns The target, with undefined for what was not sent.
+ */
 function targetOf(body: any): WebhookTarget {
+    /**
+     * Trims a value and turns blank or non-string input into undefined.
+     *
+     * @param value Raw value.
+     */
     const str = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined);
     return {url: str(body?.url), token: str(body?.token), chatId: str(body?.chatId), secret: str(body?.secret)};
 }
@@ -37,12 +52,23 @@ function targetOf(body: any): WebhookTarget {
  */
 export function webhooksRoutes(audit: AdminAuditService): Router {
     const router = Router();
+    /**
+     * Resolves the webhook service on each call, so it is always the live instance.
+     */
     const service = () => appService.getWebhooks();
 
+    /**
+     * `GET /api/admin/webhooks` - Lists the webhooks (secrets masked) and the events they can
+     * subscribe to.
+     */
     router.get("/", handle(async (_req, res) => {
         res.json({items: await service().list(), events: WEBHOOK_EVENTS});
     }));
 
+    /**
+     * `POST /api/admin/webhooks` - Creates a webhook of one of the supported kinds (superadmin
+     * only, needs recent re-authentication).
+     */
     router.post("/", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const kind = req.body?.kind;
         if (!KINDS.includes(kind)) throw new ValidationError("Choose Slack, Discord, Telegram or a generic URL.");
@@ -52,6 +78,10 @@ export function webhooksRoutes(audit: AdminAuditService): Router {
         res.status(201).json({item: created});
     }));
 
+    /**
+     * `PUT /api/admin/webhooks/:id` - Changes a webhook's name, events or target (superadmin only);
+     * changing where it points needs recent re-authentication.
+     */
     router.put("/:id", requireSuperadmin, (req: Request, res: Response, next: NextFunction) => {
         // Pointing a webhook somewhere else sends data elsewhere: that needs a fresh verification.
         const changesTarget = !!(req.body?.url || req.body?.token || req.body?.chatId);
@@ -65,6 +95,9 @@ export function webhooksRoutes(audit: AdminAuditService): Router {
         res.json({item});
     }));
 
+    /**
+     * `PATCH /api/admin/webhooks/:id` - Switches a webhook on or off (superadmin only).
+     */
     router.patch("/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         if (typeof req.body?.enabled !== "boolean") throw new ValidationError("enabled must be true or false.");
@@ -73,6 +106,9 @@ export function webhooksRoutes(audit: AdminAuditService): Router {
         res.json({item: await service().find(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/webhooks/:id` - Deletes a webhook (superadmin only).
+     */
     router.delete("/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const existing = await service().find(id);
@@ -81,6 +117,10 @@ export function webhooksRoutes(audit: AdminAuditService): Router {
         res.json({message: "Removed."});
     }));
 
+    /**
+     * `POST /api/admin/webhooks/:id/test` - Sends a test message and reports whether the endpoint
+     * accepted it (superadmin only).
+     */
     router.post("/:id/test", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const result = await service().test(id);
@@ -89,6 +129,9 @@ export function webhooksRoutes(audit: AdminAuditService): Router {
         res.json(result);
     }));
 
+    /**
+     * `GET /api/admin/webhooks/:id/deliveries` - The recent delivery attempts of a webhook.
+     */
     router.get("/:id/deliveries", handle(async (req, res) => {
         const id = idParam(req);
         if (!(await service().find(id))) throw new NotFoundError("Webhook not found.");

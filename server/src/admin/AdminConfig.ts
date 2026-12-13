@@ -12,7 +12,9 @@
  *  - `ADMIN_ALLOWED_IPS` optionally restricts the admin listener to these client IPs (comma separated).
  */
 export interface AdminConfig {
+    /** Whether the admin portal listener is started at all (ADMIN_ENABLED). */
     enabled: boolean;
+    /** TCP port the portal listens on (ADMIN_PORT); independent from the main API port. */
     port: number;
     /** Origin without trailing slash, or null when not set. */
     url: string | null;

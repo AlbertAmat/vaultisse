@@ -26,6 +26,10 @@ export function notificationsRoutes(pool: Pool, audit: AdminAuditService): Route
     const router = Router();
     const admins = new AdminUserRepository(pool);
 
+    /**
+     * `GET /api/admin/notifications` - The admins with their email-notification preference, whether
+     * mail is configured and which kinds of notification exist.
+     */
     router.get("/", handle(async (req, res) => {
         const list = await admins.list();
         res.json({
@@ -35,12 +39,24 @@ export function notificationsRoutes(pool: Pool, audit: AdminAuditService): Route
         });
     }));
 
+    /**
+     * `GET /api/admin/notifications/history` - Paged history of the notification emails the portal
+     * sent.
+     */
     router.get("/history", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const {rows, total} = await appService.getNotifier().listHistory(limit, offset);
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * Saves the "send me notification emails" flag of an admin.
+     *
+     * @param id Admin id.
+     * @param value New value; must be a boolean.
+     * @returns The updated admin.
+     * @throws ValidationError When the value is not a boolean.
+     */
     const setFlag = async (id: number, value: unknown) => {
         if (typeof value !== "boolean") {
             throw new ValidationError("notifyEmail must be true or false.");
@@ -53,18 +69,30 @@ export function notificationsRoutes(pool: Pool, audit: AdminAuditService): Route
         return admin;
     };
 
+    /**
+     * `PUT /api/admin/notifications/me` - Lets the signed-in admin subscribe to or unsubscribe from
+     * the notification emails.
+     */
     router.put("/me", handle(async (req, res) => {
         const admin = await setFlag(req.admin!.id, req.body?.notifyEmail);
         await audit.record(req, "notifications.subscribe", {entityType: "admin", entityId: admin.id, entityLabel: admin.email, metadata: {notifyEmail: req.body.notifyEmail}});
         res.json({notifyEmail: req.body.notifyEmail});
     }));
 
+    /**
+     * `PATCH /api/admin/notifications/recipients/:id` - Lets a superadmin subscribe or unsubscribe
+     * another admin.
+     */
     router.patch("/recipients/:id", requireSuperadmin, handle(async (req, res) => {
         const admin = await setFlag(idParam(req), req.body?.notifyEmail);
         await audit.record(req, "notifications.subscribe", {entityType: "admin", entityId: admin.id, entityLabel: admin.email, metadata: {notifyEmail: req.body.notifyEmail}});
         res.json({notifyEmail: req.body.notifyEmail});
     }));
 
+    /**
+     * `POST /api/admin/notifications/test` - Sends a test notification email to the signed-in admin
+     * to check the mail setup.
+     */
     router.post("/test", handle(async (req, res) => {
         const mail = appService.getMailService();
         if (!mail.isEnabled()) {

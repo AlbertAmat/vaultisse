@@ -24,12 +24,23 @@ import {AdminAuditService} from "../services/AdminAuditService";
  */
 export function jobsRoutes(audit: AdminAuditService): Router {
     const router = Router();
+    /**
+     * Resolves the job registry on each call (not once), so a restarted registry is always the one
+     * used.
+     */
     const jobs = () => appService.getJobs();
 
+    /**
+     * `GET /api/admin/jobs` - Lists the background jobs with their schedule and last result.
+     */
     router.get("/", handle(async (_req, res) => {
         res.json({items: await jobs().list()});
     }));
 
+    /**
+     * `POST /api/admin/jobs/:id/run` - Runs a job right now (superadmin only). Jobs flagged
+     * dangerous, because they delete data, additionally need recent re-authentication.
+     */
     router.post("/:id/run", requireSuperadmin, (req: Request, res: Response, next: NextFunction) => {
         // Running a job that deletes things on demand is as serious as the deletion itself.
         return jobs().definition(String(req.params.id))?.dangerous ? requireFreshAuth(req, res, next) : next();
@@ -40,6 +51,9 @@ export function jobsRoutes(audit: AdminAuditService): Router {
         res.json({run});
     }));
 
+    /**
+     * `GET /api/admin/jobs/:id/history` - The most recent runs of one job, with status and message.
+     */
     router.get("/:id/history", handle(async (req, res) => {
         const id = String(req.params.id);
         if (!jobs().has(id)) throw new NotFoundError("Unknown job.");

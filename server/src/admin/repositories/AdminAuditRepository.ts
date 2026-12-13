@@ -2,16 +2,29 @@
 import {Pool} from "pg";
 import {logEvent} from "../../utils/EventLog";
 
+/**
+ * One row of the admin audit trail: who did what, to which record, from where and when.
+ */
 export interface AuditEntry {
+    /** Primary key of the audit entry. */
     id: number;
+    /** Id of the admin who acted, or null if the action was not tied to an admin account (e.g. a failed login). */
     adminId: number | null;
+    /** Email of the admin, kept so the entry stays readable after the admin is deleted; for failed logins it is what was typed. */
     adminEmail: string | null;
+    /** Dotted action code such as `auth.login` or `user.disable`. */
     action: string;
+    /** Kind of record the action touched (e.g. `user`, `vault`), or null when it touched none. */
     entityType: string | null;
+    /** Id of the touched record, or null. */
     entityId: number | null;
+    /** Human readable name of the touched record at the time of the action. */
     entityLabel: string | null;
+    /** Extra structured details of the action (for example the `stage` where a login failed). */
     metadata: Record<string, unknown>;
+    /** Client IP address the request came from, when known. */
     ipAddress: string | null;
+    /** When the action happened. */
     createdDate: Date;
 }
 

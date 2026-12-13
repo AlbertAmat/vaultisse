@@ -1,21 +1,41 @@
 /** Data access for `scheduled_deletions` (account/vault deletions waiting out their grace period). */
 import {Pool, PoolClient} from "pg";
 
+/**
+ * Kind of record a scheduled deletion removes.
+ */
 export type DeletionEntity = "user" | "vault";
 
+/**
+ * A deletion that was scheduled and is waiting out (or has finished) its grace period.
+ */
 export interface DeletionRow {
+    /** Primary key of the schedule entry. */
     id: number;
+    /** Whether an account or a vault is being deleted. */
     entityType: DeletionEntity;
+    /** Id of the account or vault. */
     entityId: number;
+    /** Name captured when scheduling, so the entry stays readable after the record is gone. */
     entityLabel: string;
+    /** Email of the admin who asked for the deletion. */
     requestedBy: string | null;
+    /** When the deletion was requested. */
     requestedAt: Date;
+    /** Earliest moment the deletion may be carried out (end of the grace period). */
     executeAfter: Date;
+    /** Set when an admin cancelled the deletion. */
     cancelledAt: Date | null;
+    /** Set when the deletion has been carried out. */
     executedAt: Date | null;
+    /** Last error met while trying to execute it, if any. */
     lastError: string | null;
 }
 
+/**
+ * SELECT column list for a {@link DeletionRow}; expects `scheduled_deletions` aliased `d` and the
+ * requesting admin as `a`.
+ */
 const COLUMNS = `d.id, d.entity_type AS "entityType", d.entity_id AS "entityId", d.entity_label AS "entityLabel",
                  a.email AS "requestedBy", d.requested_at AS "requestedAt", d.execute_after AS "executeAfter",
                  d.cancelled_at AS "cancelledAt", d.executed_at AS "executedAt", d.last_error AS "lastError"`;

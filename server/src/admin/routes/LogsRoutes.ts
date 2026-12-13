@@ -54,6 +54,10 @@ export function logsRoutes(pool: Pool, audit: AdminAuditService): Router {
     const router = Router();
     const platform = new PlatformRepository(pool);
 
+    /**
+     * `GET /api/admin/logs/activity` - Paged activity log of the app's users, optionally for one
+     * actor.
+     */
     router.get("/activity", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const actorId = req.query.actorId === undefined ? undefined : Number(req.query.actorId);
@@ -64,6 +68,10 @@ export function logsRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `GET /api/admin/logs/server` - The tail of the server log file, filtered by level (superadmin
+     * only; the file can contain sensitive details).
+     */
     router.get("/server", requireSuperadmin, handle(async (req, res) => {
         const lines = Math.min(1000, Math.max(10, Math.floor(Number(req.query.lines)) || 200));
         const level = text(req.query.level)?.toUpperCase();
@@ -77,12 +85,19 @@ export function logsRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({lines: filtered.slice(-lines), scannedLines: all.length});
     }));
 
+    /**
+     * `GET /api/admin/logs/mail` - Paged log of the emails the server sent, filterable by status
+     * and text.
+     */
     router.get("/mail", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const {rows, total} = await new MailLogRepository(pool).list({status: text(req.query.status), search: text(req.query.q)}, limit, offset);
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `GET /api/admin/logs/audit` - Paged audit trail of what admins did, optionally for one admin.
+     */
     router.get("/audit", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const adminId = req.query.adminId === undefined ? undefined : Number(req.query.adminId);

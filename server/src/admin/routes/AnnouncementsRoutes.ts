@@ -20,6 +20,9 @@ import {requireFreshAuth, requireSuperadmin} from "../middleware";
 import {AnnouncementLevel, AnnouncementRepository, AnnouncementRow} from "../repositories/AnnouncementRepository";
 import {AdminAuditService} from "../services/AdminAuditService";
 
+/**
+ * Severity levels an announcement may have.
+ */
 const LEVELS: AnnouncementLevel[] = ["info", "warning", "critical"];
 
 /** @returns Where the announcement stands right now. */
@@ -31,6 +34,15 @@ function stateOf(row: AnnouncementRow): "active" | "scheduled" | "expired" | "of
     return "active";
 }
 
+/**
+ * Validates the body of a create/update request: message (1-500 characters), level and the optional
+ * start/end dates.
+ *
+ * @param body Parsed JSON body.
+ * @param defaults Value to use for fields the request left out.
+ * @returns The cleaned fields.
+ * @throws ValidationError When a field is missing or malformed.
+ */
 function parseFields(body: any, defaults: {startsAt: Date}) {
     const message = typeof body?.message === "string" ? body.message.trim() : "";
     if (!message || message.length > 500) {
@@ -40,6 +52,12 @@ function parseFields(body: any, defaults: {startsAt: Date}) {
     if (!LEVELS.includes(level)) {
         throw new ValidationError("Level must be info, warning or critical.");
     }
+    /**
+     * Parses an optional date field, returning null when it is empty.
+     *
+     * @param value Raw value from the body.
+     * @param label Field name used in the error message.
+     */
     const date = (value: unknown, label: string): Date | null => {
         if (value === undefined || value === null || value === "") return null;
         const parsed = new Date(String(value));
@@ -63,6 +81,10 @@ export function announcementsRoutes(pool: Pool, audit: AdminAuditService): Route
     const router = Router();
     const repo = new AnnouncementRepository(pool);
 
+    /**
+     * `GET /api/admin/announcements` - Lists all announcements with their current state, plus
+     * whether maintenance mode is on.
+     */
     router.get("/", handle(async (_req, res) => {
         const items = (await repo.list()).map((row) => ({...row, state: stateOf(row)}));
         res.json({items, maintenance: appService.getNotices().maintenance()});
@@ -85,6 +107,9 @@ export function announcementsRoutes(pool: Pool, audit: AdminAuditService): Route
         res.json({maintenance: appService.getNotices().maintenance()});
     }));
 
+    /**
+     * `POST /api/admin/announcements` - Creates an announcement (superadmin only).
+     */
     router.post("/", requireSuperadmin, handle(async (req, res) => {
         const fields = parseFields(req.body, {startsAt: new Date()});
         const id = await repo.create({...fields, adminId: req.admin!.id});
@@ -93,6 +118,10 @@ export function announcementsRoutes(pool: Pool, audit: AdminAuditService): Route
         res.status(201).json({announcement: await repo.find(id)});
     }));
 
+    /**
+     * `PUT /api/admin/announcements/:id` - Updates an announcement's text, level, dates or enabled
+     * flag (superadmin only).
+     */
     router.put("/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const existing = await repo.find(id);
@@ -106,6 +135,9 @@ export function announcementsRoutes(pool: Pool, audit: AdminAuditService): Route
         res.json({announcement: await repo.find(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/announcements/:id` - Deletes an announcement (superadmin only).
+     */
     router.delete("/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const existing = await repo.find(id);

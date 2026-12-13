@@ -17,16 +17,32 @@ import {handle, idParam} from "../http";
 import {requireSuperadmin} from "../middleware";
 import {AdminAuditService} from "../services/AdminAuditService";
 
+/**
+ * Milliseconds in a day.
+ */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Where an inactive account stands in the deletion process: `due` (to be deleted now), `warned`
+ * (warning sent, waiting), `to_warn` (warning is due) or `upcoming` (will be reached later).
+ */
 export type InactivityStatus = "due" | "warned" | "to_warn" | "upcoming";
 
+/**
+ * An account as read from the database for the inactivity report.
+ */
 interface Row {
+    /** Primary key of the account. */
     id: number;
+    /** Public short code of the account. */
     code: string;
+    /** Display name. */
     name: string;
+    /** Login email. */
     email: string;
+    /** Last time the user was active in the app. */
     lastActivity: Date;
+    /** When the "your account will be deleted" warning email was sent, or null if none was. */
     warnedAt: Date | null;
 }
 
@@ -63,6 +79,10 @@ export function classify(row: Row, idleDays: number, noticeDays: number, now: nu
 export function inactivityRoutes(pool: Pool, audit: AdminAuditService): Router {
     const router = Router();
 
+    /**
+     * `GET /api/admin/inactivity?days=` - Accounts that will be deleted for inactivity soon, with
+     * the date each one is due, how many are in each stage and the configured policy.
+     */
     router.get("/", handle(async (req, res) => {
         const settings = appService.getSettings();
         const configuredDays = Number(settings.get("ACCOUNT_INACTIVITY_DAYS")) || null;
@@ -115,6 +135,11 @@ export function inactivityRoutes(pool: Pool, audit: AdminAuditService): Router {
             // Within the horizon only: accounts further away than that aren't "next".
             .filter((item) => item.status !== "upcoming" || item.deleteOn.getTime() <= now + horizon * DAY_MS)
             .sort((a, b) => a.deleteOn.getTime() - b.deleteOn.getTime());
+        /**
+         * Counts the report's items in one stage.
+         *
+         * @param status Stage to count.
+         */
         const count = (status: InactivityStatus) => items.filter((item) => item.status === status).length;
         res.json({
             ...base,
@@ -125,6 +150,10 @@ export function inactivityRoutes(pool: Pool, audit: AdminAuditService): Router {
         });
     }));
 
+    /**
+     * `POST /api/admin/inactivity/:id/keep` - Resets an account's activity clock and warning so it
+     * is not deleted for inactivity (superadmin only).
+     */
     router.post("/:id/keep", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const result = await pool.query(

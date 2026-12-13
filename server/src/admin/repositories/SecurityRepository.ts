@@ -1,25 +1,46 @@
 /** Data access for `security_events`, `blocked_ips` and the cross-tenant session/lockout views of the security page. */
 import {Pool} from "pg";
 
+/**
+ * Kinds of security events recorded by the portal.
+ */
 export type SecurityEventType = "rate_limited" | "login_failed" | "login_locked" | "admin_login_failed" | "blocked_ip_hit";
 
+/**
+ * Security events of one kind and address, aggregated over a time bucket.
+ */
 export interface SecurityEventRow {
+    /** Kind of event. */
     type: SecurityEventType;
+    /** Client IP address the events came from. */
     ipAddress: string;
+    /** Start of the time bucket the events were grouped into. */
     bucket: Date;
+    /** How many events fell into this bucket. */
     count: number;
+    /** User agent of the most recent event. */
     userAgent: string | null;
+    /** Request path of the most recent event. */
     lastPath: string | null;
+    /** Extra information (e.g. the email that was tried). */
     detail: string | null;
 }
 
+/**
+ * An address on the IP blocklist.
+ */
 export interface BlockedIpRow {
+    /** The blocked IP address. */
     ipAddress: string;
+    /** Why it was blocked. */
     reason: string | null;
+    /** Email of the admin who blocked it, or null for an automatic block. */
     blockedBy: string | null;
     /** Blocked by the portal itself after too many failed logins. */
     automatic: boolean;
+    /** When the block was created. */
     createdDate: Date;
+    /** When the block lifts by itself, or null if it is permanent. */
     expiresAt: Date | null;
 }
 

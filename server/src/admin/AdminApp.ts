@@ -57,20 +57,59 @@ import {AdminAuditService} from "./services/AdminAuditService";
 import {AdminAuthService} from "./services/AdminAuthService";
 import {DeletionService} from "./services/DeletionService";
 
+/**
+ * Interval, in milliseconds, between two maintenance passes of the admin portal (one hour).
+ */
 const MAINTENANCE_INTERVAL_MS = 60 * 60 * 1000;
 
 /** The admin portal server. */
 export class AdminApp {
+    /**
+     * The Express application serving the admin API and the built admin web app.
+     */
     private readonly app: Express;
+    /**
+     * The Node HTTP server wrapping {@link app}; null until {@link start} has run and again after
+     * {@link stop}.
+     */
     private server: Server | null = null;
+    /**
+     * Maintenance timers started by {@link start}; kept so {@link stop} can clear them.
+     */
     private timers: NodeJS.Timeout[] = [];
+    /**
+     * Authentication of admins: passwords, two-factor, sessions and lockouts.
+     */
     private readonly auth: AdminAuthService;
+    /**
+     * Detects unusual activity (sign-ins from new countries, bursts of new accounts) and alerts the
+     * admins.
+     */
     private readonly anomalies: AnomalyService;
+    /**
+     * Reminds admins by email when their password is about to expire or has expired.
+     */
     private readonly passwordExpiry: PasswordExpiryService;
+    /**
+     * Purges logs and records older than the retention periods configured by the admins.
+     */
     public readonly retention: RetentionService;
+    /**
+     * Handles data subject requests (access, erasure, ...) received from users, including their
+     * deadlines.
+     */
     public readonly dataRequests: DataRequestService;
+    /**
+     * Audit trail of admin actions, written by the routes and services that change data.
+     */
     private readonly audit: AdminAuditService;
+    /**
+     * Schedules and executes account and vault deletions after their grace period.
+     */
     private readonly deletions: DeletionService;
+    /**
+     * Composes and sends broadcast emails to the users and records their delivery progress.
+     */
     private readonly broadcasts: BroadcastService;
 
     /**
@@ -171,6 +210,12 @@ export class AdminApp {
         return this.app;
     }
 
+    /**
+     * Builds the middleware chain and mounts the routes in a deliberate order: request context and
+     * logging first (so even rejected requests are logged), IP allow-list and blocklist, security
+     * headers, rate limiting, CORS, cookie and body parsing, the same-origin check for state-changing requests, the API routes under `/api` and finally the static
+     * admin web app.
+     */
     private configure(): void {
         const app = this.app;
         if (process.env.TRUST_PROXY === "true") {
@@ -290,6 +335,10 @@ export class AdminApp {
 
         const first = setTimeout(() => void this.maintain(), 2 * 60 * 1000);
         const hourly = setInterval(() => void this.maintain(), MAINTENANCE_INTERVAL_MS);
+        /**
+         * The jobs that run once a day: the release check and the admin password-expiry reminders.
+         * Also run once shortly after start-up so a fresh process does not wait a full day.
+         */
         const dailyJobs = () => {
             void appService.getJobs().runScheduled("update-check");
             void appService.getJobs().runScheduled("password-expiry");

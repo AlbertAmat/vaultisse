@@ -9,27 +9,48 @@
  */
 import {Pool} from "pg";
 
+/**
+ * Selectable look-back windows, in days, of the admin sign-in report.
+ */
 export const SIGN_IN_PERIODS = [1, 7, 30, 90];
 
+/**
+ * Aggregated sign-in activity of one client IP address within the chosen window.
+ */
 export interface SignInSource {
+    /** The client IP address. */
     ip: string;
+    /** Number of failed sign-in attempts from this address. */
     failed: number;
+    /** Number of successful sign-ins from this address. */
     ok: number;
     /** Attempts refused by the login rate limiter before they were even checked. */
     limited: number;
     /** How many different emails were tried from this address (a spray of many is the mark of a bot). */
     emails: number;
+    /** Distinct stages (password, second factor, ...) at which attempts from this address failed. */
     stages: string[];
+    /** Time of the first recorded attempt in the window. */
     firstSeen: Date;
+    /** Time of the most recent recorded attempt. */
     lastSeen: Date;
 }
 
+/**
+ * One individual sign-in attempt, as listed in the detail view of an address.
+ */
 export interface SignInAttempt {
+    /** Primary key of the underlying audit entry. */
     id: number;
+    /** When the attempt happened. */
     at: Date;
+    /** Whether the attempt succeeded. */
     result: "ok" | "failed";
+    /** Email that was typed (or the admin's email for a success). */
     email: string | null;
+    /** Client IP address of the attempt. */
     ip: string | null;
+    /** Stage at which a failed attempt was refused (e.g. password or second factor), null for a success. */
     stage: string | null;
 }
 

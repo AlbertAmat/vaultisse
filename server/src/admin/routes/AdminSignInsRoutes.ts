@@ -28,6 +28,13 @@ import {locate} from "../services/GeoLocator";
 /** Failures from one address at which it is called suspicious (the console's own alert starts at 3 in ten minutes). */
 export const SUSPICIOUS_FAILURES = 3;
 
+/**
+ * Reads the `days` query parameter (default 7) and checks it is one of {@link SIGN_IN_PERIODS}.
+ *
+ * @param value Raw query value.
+ * @returns The look-back window in days.
+ * @throws ValidationError When the value is not an allowed period.
+ */
 function period(value: unknown): number {
     const days = value === undefined ? 7 : Number(value);
     if (!SIGN_IN_PERIODS.includes(days)) {
@@ -44,6 +51,11 @@ export function adminSignInsRoutes(pool: Pool): Router {
     const router = Router();
     const repo = new AdminSignInsRepository(pool);
 
+    /**
+     * `GET /api/admin/admin-signins?days=` - Sign-in report of the portal itself: a timeline, one
+     * row per client address (with country, blocked and suspicious flags) and totals per country,
+     * for the chosen window.
+     */
     router.get("/", handle(async (req, res) => {
         const days = period(req.query.days);
         const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -74,6 +86,10 @@ export function adminSignInsRoutes(pool: Pool): Router {
         });
     }));
 
+    /**
+     * `GET /api/admin/admin-signins/attempts?days=&ip=&result=` - The individual sign-in attempts
+     * behind one address or result filter, for the detail drawer.
+     */
     router.get("/attempts", handle(async (req, res) => {
         const days = period(req.query.days);
         const result = text(req.query.result);

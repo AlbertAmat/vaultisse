@@ -22,6 +22,11 @@ import {AUDIT_FLOOR_DAYS, RetentionService} from "../services/RetentionService";
 export function retentionRoutes(retention: RetentionService): Router {
     const router = Router();
 
+    /**
+     * `GET /api/admin/retention` - The data retention policy: how long each kind of record is kept,
+     * how many are stored and how many are past their period, and the minimum kept for the audit
+     * trail.
+     */
     router.get("/", handle(async (_req, res) => {
         res.json({items: await retention.overview(), auditFloorDays: AUDIT_FLOOR_DAYS});
     }));

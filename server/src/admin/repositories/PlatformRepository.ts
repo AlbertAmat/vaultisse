@@ -7,58 +7,114 @@
  */
 import {Pool, PoolClient} from "pg";
 
+/**
+ * Account status filters of the user list, each translated to SQL by {@link USER_STATUS_SQL}.
+ */
 export type UserStatusFilter = "active" | "pending" | "disabled" | "pending_deletion" | "unverified";
 
+/**
+ * One account in the admin user list, with the figures shown beside it.
+ */
 export interface UserListRow {
+    /** Primary key of the account. */
     id: number;
+    /** Public short code of the account. */
     code: string;
+    /** Display name. */
     name: string;
+    /** Login email. */
     email: string;
+    /** True when sign-in is blocked (pending approval, pending deletion or blocked by an admin). */
     disabled: boolean;
+    /** Why the account is disabled (`pending_approval`, `pending_deletion`, ...), or null. */
     disabledReason: string | null;
+    /** Whether the email address was confirmed. */
     emailVerified: boolean;
+    /** Whether the user enabled two-factor authentication. */
     totpEnabled: boolean;
+    /** True for accounts created through single sign-on (OIDC). */
     sso: boolean;
+    /** When the account was created. */
     createdDate: Date | null;
+    /** Last successful sign-in. */
     lastLoginDate: Date | null;
+    /** Last time the user did anything in the app. */
     lastActivityDate: Date | null;
+    /** Number of vaults the user belongs to. */
     vaultCount: number;
+    /** When a scheduled deletion will run, or null if none is pending. */
     deletionScheduledFor: Date | null;
+    /** Labels admins attached to the account. */
     tags: string[];
+    /** Number of private admin notes on the account. */
     noteCount: number;
 }
 
+/**
+ * A vault the user belongs to.
+ */
 export interface UserMembership {
+    /** Id of the vault. */
     vaultId: number;
+    /** Name of the vault. */
     vaultName: string;
+    /** Role of the user inside the vault. */
     role: string;
+    /** Membership state (1 = active member). */
     status: number;
+    /** True when the vault itself is suspended by an admin. */
     suspended: boolean;
 }
 
+/**
+ * One vault in the admin vault list, with usage figures.
+ */
 export interface VaultListRow {
+    /** Primary key of the vault. */
     id: number;
+    /** Name of the vault. */
     name: string;
+    /** Optional description. */
     description: string | null;
+    /** When the vault was created. */
     createdDate: Date | null;
+    /** Whether the loans feature is enabled in the vault. */
     loansEnabled: boolean;
+    /** When an admin suspended the vault, or null when it is active. */
     suspendedAt: Date | null;
+    /** Reason entered when it was suspended. */
     suspendedReason: string | null;
+    /** Assigned plan id, or null when the default plan applies. */
     planId: number | null;
+    /** Name of the assigned plan. */
     planName: string | null;
+    /** Number of active members. */
     memberCount: number;
+    /** Codes of the accounts that administer the vault. */
     admins: string[];
+    /** Number of books in the catalog. */
     bookCount: number;
+    /** Number of physical copies (stocks). */
     stockCount: number;
+    /** Bytes stored by the vault, see {@link VAULT_STORAGE_SQL}. */
     storageBytes: number;
+    /** When a scheduled deletion will run, or null if none is pending. */
     deletionScheduledFor: Date | null;
 }
 
+/**
+ * A member of a vault as shown to admins (identity and role only).
+ */
 export interface VaultMember {
+    /** Id of the account. */
     userId: number;
+    /** Public short code of the account. */
     code: string;
+    /** Display name. */
     name: string;
+    /** Role in the vault. */
     role: string;
+    /** Membership state (1 = active member). */
     status: number;
 }
 
@@ -69,6 +125,9 @@ export const VAULT_STORAGE_SQL = `
   + COALESCE((SELECT SUM(octet_length(image)) FROM customers WHERE vault_id = v.id), 0)
   + COALESCE((SELECT octet_length(background) FROM customer_card_settings WHERE vault_id = v.id), 0)`;
 
+/**
+ * SQL condition for each {@link UserStatusFilter}, appended to the WHERE clause of the user list.
+ */
 const USER_STATUS_SQL: Record<UserStatusFilter, string> = {
     active: "u.disabled = FALSE AND u.email_verified = TRUE",
     pending: "u.disabled = TRUE AND u.disabled_reason = 'pending_approval'",
@@ -131,6 +190,13 @@ export class PlatformRepository {
         return this.perDay(`SELECT created_date::date AS day, COUNT(*)::int AS count FROM activity_log WHERE action = 'login' AND created_date >= CURRENT_DATE - $1::int GROUP BY 1`, days);
     }
 
+    /**
+     * Runs a "count per day" query and fills the days without events with zero, so charts get one
+     * point per day.
+     *
+     * @param sql Query returning `day` (date) and `count` columns.
+     * @param days How many days back (today included) to cover.
+     */
     private async perDay(sql: string, days: number): Promise<{day: string; count: number}[]> {
         const result = await this.db.query(
             `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, COALESCE(x.count, 0)::int AS count
@@ -193,6 +259,11 @@ export class PlatformRepository {
         return rows[0] ?? null;
     }
 
+    /**
+     * Reads one account in the shape of the user list.
+     *
+     * @param id Account id.
+     */
     private listUsersById(id: number): Promise<{rows: UserListRow[]}> {
         return this.db.query(
             `SELECT u.id, u.code, u.name, u.email, u.disabled, u.disabled_reason AS "disabledReason", u.email_verified AS "emailVerified",
@@ -315,6 +386,10 @@ export class PlatformRepository {
         return result.rows[0] ?? null;
     }
 
+    /**
+     * The SELECT shared by the vault queries: the vault with its plan, member and admin counts,
+     * content counts, storage and pending deletion.
+     */
     private vaultSelect(): string {
         return `SELECT v.id, v.name, v.description, v.date_created AS "createdDate", v.loans_enabled AS "loansEnabled",
                        v.suspended_at AS "suspendedAt", v.suspended_reason AS "suspendedReason",

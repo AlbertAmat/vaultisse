@@ -1,19 +1,37 @@
 /** Data access for `announcements`: the banners shown to every user of the app. */
 import {Pool} from "pg";
 
+/**
+ * How prominently a banner is shown: informational, warning or critical.
+ */
 export type AnnouncementLevel = "info" | "warning" | "critical";
 
+/**
+ * A banner shown to every user of the app between two dates.
+ */
 export interface AnnouncementRow {
+    /** Primary key of the announcement. */
     id: number;
+    /** Text displayed in the banner. */
     message: string;
+    /** Severity, which decides the banner's colour. */
     level: AnnouncementLevel;
+    /** When the banner starts being shown. */
     startsAt: Date;
+    /** When it stops being shown, or null for no end. */
     endsAt: Date | null;
+    /** Switch to hide the banner without deleting it. */
     enabled: boolean;
+    /** Email of the admin who created it. */
     createdBy: string | null;
+    /** When it was created. */
     createdDate: Date;
 }
 
+/**
+ * SELECT column list for an {@link AnnouncementRow}; expects the tables aliased `a` (announcements)
+ * and `adm` (admin who created it).
+ */
 const COLUMNS = `a.id, a.message, a.level, a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.enabled,
                  adm.email AS "createdBy", a.created_date AS "createdDate"`;
 

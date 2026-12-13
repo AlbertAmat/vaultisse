@@ -46,6 +46,14 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         }
     };
 
+    /**
+     * Reads the half-authenticated state (cookie set after the password step) and checks it belongs
+     * to the expected stage.
+     *
+     * @param req Incoming request.
+     * @param stage `totp` (enter a code) or `enroll` (set up two-factor).
+     * @throws UnauthorizedError When the cookie is missing, expired or for another stage.
+     */
     const pendingFrom = (req: Request, stage: "totp" | "enroll") => {
         const pending = auth.verifyPendingToken(req.cookies?.[ADMIN_PENDING_COOKIE]);
         if (!pending || pending.stage !== stage) {
@@ -54,6 +62,10 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         return pending;
     };
 
+    /**
+     * `POST /api/admin/auth/login` - First step of sign-in: checks email and password. Answers with
+     * the next stage (code, enrolment or password change) or signs the admin in. Rate limited.
+     */
     router.post("/login", loginLimiter, handle(async (req, res) => {
         const email = typeof req.body?.email === "string" ? req.body.email : "";
         try {
@@ -68,6 +80,10 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         }
     }));
 
+    /**
+     * `POST /api/admin/auth/2fa` - Second step: checks the authenticator or backup code and opens
+     * the session. Rate limited.
+     */
     router.post("/2fa", loginLimiter, handle(async (req, res) => {
         const pending = pendingFrom(req, "totp");
         try {
@@ -84,11 +100,19 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         }
     }));
 
+    /**
+     * `POST /api/admin/auth/enroll/start` - Starts two-factor enrolment and returns the secret/QR
+     * code to scan. Rate limited.
+     */
     router.post("/enroll/start", loginLimiter, handle(async (req, res) => {
         const pending = pendingFrom(req, "enroll");
         res.json(await auth.startEnrollment(pending.adminId));
     }));
 
+    /**
+     * `POST /api/admin/auth/enroll/confirm` - Confirms enrolment with a first code, signs the admin
+     * in and returns the backup codes. Rate limited.
+     */
     router.post("/enroll/confirm", loginLimiter, handle(async (req, res) => {
         const pending = pendingFrom(req, "enroll");
         try {
@@ -106,6 +130,10 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         }
     }));
 
+    /**
+     * `GET /api/admin/auth/me` - The signed-in admin (and session state) as the console needs it
+     * after load.
+     */
     router.get("/me", requireAdmin(auth), handle(async (req, res) => {
         const admin = req.admin!;
         res.json({
@@ -122,6 +150,9 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         });
     }));
 
+    /**
+     * `POST /api/admin/auth/logout` - Ends the current session and clears the cookie.
+     */
     router.post("/logout", requireAdmin(auth), handle(async (req, res) => {
         await auth.logout(req.admin!.sessionId);
         await audit.record(req, "auth.logout");
@@ -129,6 +160,10 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         res.json({message: "Logged out"});
     }));
 
+    /**
+     * `POST /api/admin/auth/reauth` - Asks again for password (and code) so dangerous actions are
+     * allowed for a few minutes.
+     */
     router.post("/reauth", requireAdmin(auth), loginLimiter, handle(async (req, res) => {
         try {
             const until = await auth.reauthenticate(req.admin!, req.body?.password, {code: req.body?.code, backupCode: req.body?.backupCode});
@@ -141,6 +176,10 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
         }
     }));
 
+    /**
+     * `POST /api/admin/auth/password` - Changes the signed-in admin's own password and issues a
+     * fresh session token.
+     */
     router.post("/password", requireAdmin(auth), loginLimiter, handle(async (req, res) => {
         const token = await auth.changePassword(req.admin!, req.body?.currentPassword, req.body?.newPassword);
         setAdminCookie(res, token, SESSION_IDLE_MS);
@@ -153,6 +192,11 @@ export function authRoutes(auth: AdminAuthService, audit: AdminAuditService): Ro
     return router;
 }
 
+/**
+ * Reduces an admin to the fields that are safe to return to the browser.
+ *
+ * @param admin Admin record.
+ */
 function publicAdmin(admin: {id: number; email: string; name: string; role: string}) {
     return {id: admin.id, email: admin.email, name: admin.name, role: admin.role};
 }

@@ -48,11 +48,17 @@ import {rateLimited} from "./middlewares/RateLimitHandler";
 
 /** Present only when every required OIDC env var is set. See isOidcEnabled(). */
 export interface OidcConfig {
+    /** OIDC issuer (discovery) URL, e.g. `https://sso.example.com/realms/main` (OIDC_ISSUER). */
     issuer: string;
+    /** Client id registered for Vaultisse at the identity provider (OIDC_CLIENT_ID). */
     clientId: string;
+    /** Client secret paired with {@link clientId}; never sent to the browser (OIDC_CLIENT_SECRET). */
     clientSecret: string;
+    /** Absolute callback URL the provider redirects back to after sign-in (OIDC_REDIRECT_URI). */
     redirectUri: string;
+    /** Space-separated scopes requested from the provider (OIDC_SCOPES, e.g. `openid profile email`). */
     scopes: string;
+    /** Text of the SSO button on the login page (OIDC_BUTTON_LABEL). */
     buttonLabel: string;
     /** Name of the ID-token/userinfo claim that lists the user's groups (OIDC_GROUPS_CLAIM, default `groups`). */
     groupsClaim: string;
@@ -60,6 +66,15 @@ export interface OidcConfig {
     personalVault: boolean;
 }
 
+/**
+ * Central application service (a singleton exported as `appService`): owns the database pool, the
+ * loaded environment configuration, the JWT secret and every long-lived collaborator (settings,
+ * mail, notices, security monitoring, admin portal helpers) and builds the Express application,
+ * wiring middlewares and routes together.
+ *
+ * Everything that must exist exactly once per process lives here, so the rest of the code asks
+ * `appService` for it instead of creating its own copy.
+ */
 export class AppService {
     /**
      * Prefix for all API routes
@@ -219,11 +234,21 @@ export class AppService {
 
     /** Security event recording, request statistics and IP blocklist of the admin portal. */
     private m_securityEvents!: SecurityEventService;
+    /**
+     * Counts requests per client and per path in memory; feeds the traffic statistics of the admin
+     * portal and the auto-blocker.
+     */
     private readonly m_traffic = new TrafficMonitor();
+    /**
+     * Persistent IP blocklist; its middleware turns blocked addresses away before any route runs.
+     */
     private m_blockedIps!: BlockedIpService;
 
     /** Blocks addresses that keep failing to sign in (admin portal, off by default). */
     private m_autoBlocker!: AutoBlocker;
+    /**
+     * Writes the audit trail of what admins do in the admin portal.
+     */
     private m_adminAudit!: AdminAuditService;
 
     /** Announcement banners and maintenance mode shown to every user. */
@@ -231,9 +256,24 @@ export class AppService {
 
     /** Admin notification emails and the health checks behind them. */
     private m_notifier!: AdminNotifier;
+    /**
+     * Delivers signed event notifications to the webhook endpoints configured in the admin portal.
+     */
     private m_webhooks!: WebhookService;
+    /**
+     * Registry of the background jobs (health checks, retention, deletions, ...) with their
+     * schedule and last run result.
+     */
     private m_jobs!: JobService;
+    /**
+     * Gathers read-only runtime information (versions, uptime, memory, database size) for the admin
+     * "System" page.
+     */
     private m_systemInfo!: SystemInfoService;
+    /**
+     * Looks up the latest published release so the admin portal can announce that a new version is
+     * available.
+     */
     private m_updateChecker!: UpdateChecker;
 
     /** The admin portal's own HTTP listener; null while the portal is off or not yet started. */

@@ -2,7 +2,14 @@
 import {CookieOptions, NextFunction, Request, RequestHandler, Response} from "express";
 import {DomainError, ValidationError} from "../errors/DomainError";
 
+/**
+ * Name of the cookie that carries the signed-in admin's session token.
+ */
 export const ADMIN_COOKIE = "admin_token";
+/**
+ * Name of the short-lived cookie that carries the half-authenticated state between the password
+ * step and the two-factor step.
+ */
 export const ADMIN_PENDING_COOKIE = "admin_pending";
 
 /** Strict SameSite: the portal is a separate site, nothing legitimate navigates into it carrying the cookie. */

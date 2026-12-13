@@ -35,7 +35,13 @@ import {AdminAuditService} from "../services/AdminAuditService";
 import {DeletionService} from "../services/DeletionService";
 import {ACCOUNT_ACTIONS, AccountAction, AccountActions} from "../services/AccountActions";
 
+/**
+ * Maximum number of accounts one bulk action may touch.
+ */
 const MAX_BULK = 500;
+/**
+ * Account status filters accepted by the list and by "all accounts with this status" bulk actions.
+ */
 const STATUSES: UserStatusFilter[] = ["active", "pending", "disabled", "pending_deletion", "unverified"];
 
 /**
@@ -51,6 +57,13 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
     const notes = new AccountNotesRepository(pool);
     const support = new AccountSupportService(pool);
 
+    /**
+     * Loads an account or fails.
+     *
+     * @param id Account id.
+     * @returns The account.
+     * @throws NotFoundError When it does not exist.
+     */
     const requireUser = async (id: number) => {
         const user = await platform.findUser(id);
         if (!user) {
@@ -59,6 +72,10 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         return user;
     };
 
+    /**
+     * `GET /api/admin/users?search=&status=&tag=&sort=` - Paged list of accounts, searchable and
+     * filterable; `sort` is `created` (default), `lastLogin` or `name`.
+     */
     router.get("/", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const status = text(req.query.status);
@@ -71,10 +88,18 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `GET /api/admin/users/tags` - Every tag used on any account, for the filter and the tag
+     * editor.
+     */
     router.get("/tags", handle(async (_req, res) => {
         res.json({items: await notes.allTags()});
     }));
 
+    /**
+     * `GET /api/admin/users/:id` - One account with its vault memberships, session count, recent
+     * activity and admin notes.
+     */
     router.get("/:id", handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);
@@ -87,6 +112,9 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({user, memberships, sessionCount, recentActivity: activity.rows, notes: accountNotes});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/notes` - Adds a private note to an account (superadmin only).
+     */
     router.post("/:id/notes", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);
@@ -99,6 +127,9 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.status(201).json({notes: await notes.notes(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/users/:id/notes/:noteId` - Deletes a note of an account (superadmin only).
+     */
     router.delete("/:id/notes/:noteId", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);
@@ -110,6 +141,9 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({notes: await notes.notes(id)});
     }));
 
+    /**
+     * `PUT /api/admin/users/:id/tags` - Replaces the tags of an account (superadmin only).
+     */
     router.put("/:id/tags", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);
@@ -126,6 +160,10 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({tags});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/email` - Changes an account's email address, optionally marking it
+     * verified; the old address is notified (superadmin only, needs recent re-authentication).
+     */
     router.post("/:id/email", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);
@@ -137,6 +175,11 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({email: result.email, verified: result.verified, notified: result.notified, user: await platform.findUser(id)});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/merge` - Merges the account `sourceId` into this one, moving its
+     * data across; the admin must type the source's username to confirm (superadmin only, needs
+     * recent re-authentication).
+     */
     router.post("/:id/merge", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const targetId = idParam(req);
         const target = await requireUser(targetId);
@@ -156,24 +199,39 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({...result, user: await platform.findUser(targetId)});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/approve` - Approves an account waiting for approval (superadmin
+     * only).
+     */
     router.post("/:id/approve", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         await actions.approve(req, id);
         res.json({user: await platform.findUser(id)});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/disable` - Blocks an account from signing in, with an optional
+     * reason (superadmin only).
+     */
     router.post("/:id/disable", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         await actions.disable(req, id, text(req.body?.reason));
         res.json({user: await platform.findUser(id)});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/enable` - Lifts the block on an account (superadmin only).
+     */
     router.post("/:id/enable", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         await actions.enable(req, id);
         res.json({user: await platform.findUser(id)});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/force-logout` - Ends every session of an account (superadmin
+     * only).
+     */
     router.post("/:id/force-logout", requireSuperadmin, handle(async (req, res) => {
         await actions.forceLogout(req, idParam(req));
         res.json({message: "Every session of this account was ended."});
@@ -217,6 +275,10 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({results, ok, failed: results.length - ok});
     }));
 
+    /**
+     * `POST /api/admin/users/:id/reset-2fa` - Removes an account's two-factor so the user can sign
+     * in with the password alone and enrol again (superadmin only, needs recent re-authentication).
+     */
     router.post("/:id/reset-2fa", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);
@@ -225,6 +287,10 @@ export function usersRoutes(pool: Pool, audit: AdminAuditService, deletions: Del
         res.json({user: await platform.findUser(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/users/:id` - Schedules the account for deletion after the grace period
+     * (superadmin only, needs recent re-authentication).
+     */
     router.delete("/:id", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const user = await requireUser(id);

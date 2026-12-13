@@ -27,11 +27,32 @@ import {controlIds} from "../services/complianceCatalog";
 import {ComplianceService} from "../services/ComplianceService";
 import {csvCell} from "./TermsRoutes";
 
+/**
+ * Implementation states an admin can record for a control of the compliance catalog.
+ */
 const STATUSES: ControlStatus[] = ["implemented", "partial", "planned", "not_applicable"];
+/**
+ * Kinds of entries in the compliance register (policies, suppliers, risks and assets).
+ */
 const KINDS: RegisterKind[] = ["policy", "supplier", "risk", "asset"];
+/**
+ * Severity scale of a security incident.
+ */
 const SEVERITIES: Severity[] = ["low", "medium", "high", "critical"];
+/**
+ * Lifecycle states of a security incident.
+ */
 const INCIDENT_STATUSES: IncidentStatus[] = ["open", "contained", "resolved", "closed"];
 
+/**
+ * Reads an optional free-text field from a request body.
+ *
+ * @param value Raw value; empty means "not set".
+ * @param label Field name used in the error message.
+ * @param max Maximum length after trimming.
+ * @returns The trimmed text, or null when empty.
+ * @throws ValidationError When the value is not text or too long.
+ */
 function optionalText(value: unknown, label: string, max: number): string | null {
     if (value === undefined || value === null || value === "") return null;
     if (typeof value !== "string" || value.trim().length > max) {
@@ -40,6 +61,14 @@ function optionalText(value: unknown, label: string, max: number): string | null
     return value.trim();
 }
 
+/**
+ * Reads an optional link and checks it is an http(s) URL (so a `javascript:` link can never be
+ * stored).
+ *
+ * @param value Raw value; empty means "not set".
+ * @param label Field name used in the error message.
+ * @returns The URL, or null when empty.
+ */
 function optionalUrl(value: unknown, label: string): string | null {
     const url = optionalText(value, label, 500);
     if (url && !/^https?:\/\//i.test(url)) {
@@ -48,6 +77,13 @@ function optionalUrl(value: unknown, label: string): string | null {
     return url;
 }
 
+/**
+ * Reads an optional calendar date in `YYYY-MM-DD` form.
+ *
+ * @param value Raw value; empty means "not set".
+ * @param label Field name used in the error message.
+ * @returns The date string, or null when empty.
+ */
 function optionalDate(value: unknown, label: string): string | null {
     if (value === undefined || value === null || value === "") return null;
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(value).getTime())) {
@@ -56,6 +92,13 @@ function optionalDate(value: unknown, label: string): string | null {
     return value;
 }
 
+/**
+ * Reads an optional date-time (anything `Date` can parse).
+ *
+ * @param value Raw value; empty means "not set".
+ * @param label Field name used in the error message.
+ * @returns The parsed date, or null when empty.
+ */
 function optionalTimestamp(value: unknown, label: string): Date | null {
     if (value === undefined || value === null || value === "") return null;
     const date = new Date(String(value));
@@ -63,6 +106,15 @@ function optionalTimestamp(value: unknown, label: string): Date | null {
     return date;
 }
 
+/**
+ * Checks that a value is one of the allowed strings (a typed enum check for request bodies).
+ *
+ * @param value Raw value.
+ * @param allowed Allowed values.
+ * @param label Field name used in the error message.
+ * @returns The value, narrowed to the allowed type.
+ * @throws ValidationError When it is not allowed.
+ */
 function pick<T extends string>(value: unknown, allowed: T[], label: string): T {
     if (typeof value !== "string" || !allowed.includes(value as T)) {
         throw new ValidationError(`${label} must be one of: ${allowed.join(", ")}.`);
@@ -70,6 +122,15 @@ function pick<T extends string>(value: unknown, allowed: T[], label: string): T 
     return value as T;
 }
 
+/**
+ * Validates the body of a register entry (policy, supplier, risk or asset) and converts it to the
+ * repository input.
+ *
+ * @param body Parsed JSON body.
+ * @param kind Kind of register the entry belongs to.
+ * @returns The cleaned input.
+ * @throws ValidationError When a field is missing or invalid.
+ */
 function parseRegister(body: any, kind: RegisterKind): RegisterInput {
     const title = optionalText(body?.title, "The title", 200);
     if (!title) throw new ValidationError("Give it a title.");
@@ -83,6 +144,13 @@ function parseRegister(body: any, kind: RegisterKind): RegisterInput {
     };
 }
 
+/**
+ * Validates the body of a security incident (title, severity, status, dates, description).
+ *
+ * @param body Parsed JSON body.
+ * @returns The cleaned input.
+ * @throws ValidationError When a field is missing or invalid.
+ */
 function parseIncident(body: any): IncidentInput {
     const title = optionalText(body?.title, "The title", 200);
     if (!title) throw new ValidationError("Give the incident a title.");
@@ -114,10 +182,19 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
     const repo = new ComplianceRepository(pool);
     const service = new ComplianceService(pool);
 
+    /**
+     * `GET /api/admin/compliance` - The compliance overview: every control with its state, the
+     * progress per framework and the upcoming reviews.
+     */
     router.get("/", handle(async (_req, res) => {
         res.json(await service.overview());
     }));
 
+    /**
+     * `PUT /api/admin/compliance/controls/:id` - Records the status, owner, justification, evidence
+     * link and next review date of one control (superadmin only). A "not applicable" control must
+     * carry a justification.
+     */
     router.put("/controls/:id", requireSuperadmin, handle(async (req, res) => {
         const id = String(req.params.id);
         if (!controlIds().includes(id)) {
@@ -137,6 +214,10 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({message: "Saved."});
     }));
 
+    /**
+     * `GET /api/admin/compliance/export.csv` - Downloads the control status report as CSV, for
+     * auditors.
+     */
     router.get("/export.csv", handle(async (_req, res) => {
         const overview = await service.overview();
         const outcome: Record<string, string> = {compliant: "Implemented", partial: "Partly implemented", gap: "Not implemented", planned: "Planned", not_assessed: "Not assessed", not_applicable: "Not applicable"};
@@ -153,11 +234,18 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.send(`﻿${lines.join("\r\n")}\r\n`);
     }));
 
+    /**
+     * `GET /api/admin/compliance/register?kind=` - Lists the compliance register, optionally only
+     * one kind (policy, supplier, risk or asset).
+     */
     router.get("/register", handle(async (req, res) => {
         const kind = text(req.query.kind);
         res.json({items: await repo.listRegister(kind ? pick(kind, KINDS, "The kind") : undefined)});
     }));
 
+    /**
+     * `POST /api/admin/compliance/register` - Adds a register entry (superadmin only).
+     */
     router.post("/register", requireSuperadmin, handle(async (req, res) => {
         const input = parseRegister(req.body, pick(req.body?.kind, KINDS, "The kind"));
         const id = await repo.createRegister(input, req.admin!.id);
@@ -165,6 +253,9 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.status(201).json({item: await repo.findRegister(id)});
     }));
 
+    /**
+     * `PUT /api/admin/compliance/register/:id` - Updates a register entry (superadmin only).
+     */
     router.put("/register/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const existing = await repo.findRegister(id);
@@ -175,6 +266,9 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({item: await repo.findRegister(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/compliance/register/:id` - Removes a register entry (superadmin only).
+     */
     router.delete("/register/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const existing = await repo.findRegister(id);
@@ -184,10 +278,16 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({message: "Removed."});
     }));
 
+    /**
+     * `GET /api/admin/compliance/incidents` - Lists the recorded security incidents.
+     */
     router.get("/incidents", handle(async (_req, res) => {
         res.json({items: await repo.listIncidents()});
     }));
 
+    /**
+     * `POST /api/admin/compliance/incidents` - Records a security incident (superadmin only).
+     */
     router.post("/incidents", requireSuperadmin, handle(async (req, res) => {
         const input = parseIncident(req.body);
         const id = await repo.createIncident(input, req.admin!.id);
@@ -196,6 +296,10 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.status(201).json({item: await repo.findIncident(id)});
     }));
 
+    /**
+     * `PUT /api/admin/compliance/incidents/:id` - Updates an incident, e.g. its status or
+     * resolution (superadmin only).
+     */
     router.put("/incidents/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         if (!(await repo.findIncident(id))) throw new NotFoundError("Incident not found.");
@@ -205,10 +309,18 @@ export function complianceRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({item: await repo.findIncident(id)});
     }));
 
+    /**
+     * `GET /api/admin/compliance/access` - Lists the admin accounts with the date their access was
+     * last reviewed.
+     */
     router.get("/access", handle(async (_req, res) => {
         res.json({items: await repo.accessReviews()});
     }));
 
+    /**
+     * `POST /api/admin/compliance/access` - Confirms the access of the given admins (or of all when
+     * no ids are sent) as reviewed today (superadmin only).
+     */
     router.post("/access", requireSuperadmin, handle(async (req, res) => {
         const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number) : null;
         if (ids && ids.some((id: number) => !Number.isInteger(id))) {

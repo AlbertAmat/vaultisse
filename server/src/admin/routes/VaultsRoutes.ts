@@ -54,6 +54,13 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
     const vaultSupport = new VaultSupportService(pool);
     const plans = new PlanRepository(pool);
 
+    /**
+     * Loads a vault or fails.
+     *
+     * @param id Vault id.
+     * @returns The vault.
+     * @throws NotFoundError When it does not exist.
+     */
     const requireVault = async (id: number) => {
         const vault = await platform.findVault(id);
         if (!vault) {
@@ -62,6 +69,10 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         return vault;
     };
 
+    /**
+     * `GET /api/admin/vaults?search=&status=` - Paged list of vaults with their plan, members and
+     * usage.
+     */
     router.get("/vaults", handle(async (req, res) => {
         const {page, pageSize, limit: take, offset} = paging(req);
         const status = text(req.query.status);
@@ -72,6 +83,9 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `GET /api/admin/vaults/:id` - One vault with its members.
+     */
     router.get("/vaults/:id", handle(async (req, res) => {
         const id = idParam(req);
         const vault = await requireVault(id);
@@ -83,6 +97,10 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({vault, members, usage, plan});
     }));
 
+    /**
+     * `POST /api/admin/vaults/:id/suspend` - Suspends a vault, which blocks access to it for its
+     * members, with an optional reason (superadmin only).
+     */
     router.post("/vaults/:id/suspend", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const vault = await requireVault(id);
@@ -94,6 +112,9 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({vault: await platform.findVault(id)});
     }));
 
+    /**
+     * `POST /api/admin/vaults/:id/unsuspend` - Lifts a suspension (superadmin only).
+     */
     router.post("/vaults/:id/unsuspend", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const vault = await requireVault(id);
@@ -105,6 +126,10 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({vault: await platform.findVault(id)});
     }));
 
+    /**
+     * `PUT /api/admin/vaults/:id/plan` - Assigns a plan to a vault, or removes the assignment so
+     * the default plan applies (superadmin only).
+     */
     router.put("/vaults/:id/plan", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const vault = await requireVault(id);
@@ -117,6 +142,10 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({vault: await platform.findVault(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/vaults/:id` - Schedules a vault for deletion after the grace period
+     * (superadmin only, needs recent re-authentication).
+     */
     router.delete("/vaults/:id", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const vault = await requireVault(id);
@@ -130,6 +159,11 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json(result);
     }));
 
+    /**
+     * `POST /api/admin/vaults/:id/transfer` - Makes another member the vault's admin; the previous
+     * admin keeps or loses their access depending on `previous` (superadmin only, needs recent
+     * re-authentication).
+     */
     router.post("/vaults/:id/transfer", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const toUserId = Number(req.body?.toUserId);
@@ -141,10 +175,18 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json(result);
     }));
 
+    /**
+     * `GET /api/admin/vaults/:id/content` - What the vault holds (books, copies, loans, ...), so an
+     * admin can see what a clear would remove.
+     */
     router.get("/vaults/:id/content", handle(async (req, res) => {
         res.json(await vaultSupport.counts(idParam(req)));
     }));
 
+    /**
+     * `POST /api/admin/vaults/:id/clear` - Empties the chosen parts of a vault; the admin must type
+     * the vault's name to confirm (superadmin only, needs recent re-authentication).
+     */
     router.post("/vaults/:id/clear", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const id = idParam(req);
         const {vault} = await vaultSupport.counts(id);
@@ -156,10 +198,20 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({removed, ...(await vaultSupport.counts(id))});
     }));
 
+    /**
+     * `GET /api/admin/plans` - Lists the plans with the number of vaults using each.
+     */
     router.get("/plans", handle(async (_req, res) => {
         res.json({items: await plans.list()});
     }));
 
+    /**
+     * Validates the body of a plan request: name and the three optional limits.
+     *
+     * @param body Parsed JSON body.
+     * @returns The cleaned fields.
+     * @throws ValidationError When a field is invalid.
+     */
     const planFields = (body: any) => {
         const name = text(body?.name);
         if (!name || name.length > 60) {
@@ -173,6 +225,9 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         };
     };
 
+    /**
+     * `POST /api/admin/plans` - Creates a plan with a unique code (superadmin only).
+     */
     router.post("/plans", requireSuperadmin, handle(async (req, res) => {
         const code = text(req.body?.code)?.toLowerCase();
         if (!code || !/^[a-z0-9_-]{1,30}$/.test(code)) {
@@ -203,6 +258,9 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({items: await plans.list()});
     }));
 
+    /**
+     * `PUT /api/admin/plans/:id` - Updates a plan's name and limits (superadmin only).
+     */
     router.put("/plans/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const plan = await plans.find(id);
@@ -214,6 +272,9 @@ export function vaultsRoutes(pool: Pool, audit: AdminAuditService, deletions: De
         res.json({plan: await plans.find(id)});
     }));
 
+    /**
+     * `DELETE /api/admin/plans/:id` - Deletes a plan that no vault uses (superadmin only).
+     */
     router.delete("/plans/:id", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         const plan = await plans.find(id);

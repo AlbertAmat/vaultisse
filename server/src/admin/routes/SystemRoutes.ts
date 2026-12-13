@@ -13,6 +13,10 @@ import {handle} from "../http";
 export function systemRoutes(): Router {
     const router = Router();
 
+    /**
+     * `GET /api/admin/system/details` - Detailed runtime information: versions, migrations,
+     * database figures and update status.
+     */
     router.get("/details", handle(async (_req, res) => {
         const info = appService.getSystemInfo();
         const [version, database, migrations] = await Promise.all([
@@ -29,6 +33,10 @@ export function systemRoutes(): Router {
         });
     }));
 
+    /**
+     * `POST /api/admin/system/check-updates` - Forces a fresh look-up of the latest release and
+     * returns the update status.
+     */
     router.post("/check-updates", handle(async (_req, res) => {
         res.json(await appService.getUpdateChecker().status(true));
     }));

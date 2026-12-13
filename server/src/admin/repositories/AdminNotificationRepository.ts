@@ -1,13 +1,23 @@
 /** Data access for `admin_notifications`: the record of what the portal emailed its admins. */
 import {Pool} from "pg";
 
+/**
+ * A record of one email the portal sent (or tried to send) to its admins.
+ */
 export interface AdminNotificationEntry {
+    /** Primary key of the record. */
     id: number;
+    /** Kind of notification (health alert, update available, data request reminder, ...). */
     type: string;
+    /** Subject line of the email. */
     subject: string;
+    /** How many admins the email was addressed to. */
     recipients: number;
+    /** Outcome: `sent`, `failed` (the mail server refused it) or `skipped` (nothing to send, e.g. email not configured). */
     status: "sent" | "failed" | "skipped";
+    /** Error message or explanation of why it failed or was skipped. */
     detail: string | null;
+    /** When the notification was attempted. */
     createdDate: Date;
 }
 

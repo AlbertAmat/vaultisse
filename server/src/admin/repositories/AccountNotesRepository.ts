@@ -1,10 +1,17 @@
 /** Data access for the private notes and tags admins keep on accounts. */
 import {Pool} from "pg";
 
+/**
+ * A private note an admin attached to a user account; never visible to the account owner.
+ */
 export interface AccountNote {
+    /** Primary key of the note. */
     id: number;
+    /** Free-text content of the note. */
     body: string;
+    /** Email of the admin who wrote it, or null if that admin was deleted. */
     createdBy: string | null;
+    /** When the note was written. */
     createdDate: Date;
 }
 

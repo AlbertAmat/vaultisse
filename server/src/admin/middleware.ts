@@ -13,6 +13,9 @@ import {AdminConfig} from "./AdminConfig";
 import {ADMIN_COOKIE, clearSessionCookie, setAdminCookie} from "./http";
 import {AdminAuthService, SESSION_IDLE_MS} from "./services/AdminAuthService";
 
+/**
+ * HTTP methods that cannot change state; they are exempt from the CSRF/origin check.
+ */
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**

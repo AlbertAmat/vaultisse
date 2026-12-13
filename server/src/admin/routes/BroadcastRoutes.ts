@@ -30,22 +30,39 @@ import {AUDIENCES, BroadcastService} from "../services/BroadcastService";
 export function broadcastRoutes(broadcasts: BroadcastService, audit: AdminAuditService): Router {
     const router = Router();
 
+    /**
+     * `GET /api/admin/broadcast/audiences` - The groups a broadcast can go to, with their recipient
+     * counts and whether email is configured.
+     */
     router.get("/audiences", handle(async (_req, res) => {
         const items = await Promise.all(AUDIENCES.map(async (audience) => ({...audience, count: (await broadcasts.recipients(audience.value)).length})));
         res.json({items, mailEnabled: appService.getMailService().isEnabled()});
     }));
 
+    /**
+     * `POST /api/admin/broadcast/preview` - Validates the message and returns the recipient count
+     * and a rendering of the email, sending nothing.
+     */
     router.post("/preview", handle(async (req, res) => {
         const {subject, body} = BroadcastService.validate(req.body?.subject, req.body?.body);
         res.json(await broadcasts.preview(String(req.body?.audience ?? ""), subject, body, req.admin!.name));
     }));
 
+    /**
+     * `POST /api/admin/broadcast/test` - Sends the message only to the calling admin as a test
+     * (superadmin only).
+     */
     router.post("/test", requireSuperadmin, handle(async (req, res) => {
         const {subject, body} = BroadcastService.validate(req.body?.subject, req.body?.body);
         const error = await broadcasts.sendTest(req.admin!.email, req.admin!.name, subject, body);
         res.json({ok: error === null, error, to: req.admin!.email});
     }));
 
+    /**
+     * `POST /api/admin/broadcast` - Sends the broadcast to an audience (superadmin only, needs
+     * recent re-authentication). The client sends the expected recipient count so the send is
+     * refused if the audience changed.
+     */
     router.post("/", requireSuperadmin, requireFreshAuth, handle(async (req, res) => {
         const {subject, body} = BroadcastService.validate(req.body?.subject, req.body?.body);
         const expected = Number(req.body?.expectedCount);
@@ -57,12 +74,18 @@ export function broadcastRoutes(broadcasts: BroadcastService, audit: AdminAuditS
         res.status(202).json({broadcast: row});
     }));
 
+    /**
+     * `GET /api/admin/broadcast` - Paged history of past broadcasts.
+     */
     router.get("/", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const {rows, total} = await broadcasts.list(limit, offset);
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `GET /api/admin/broadcast/:id` - One broadcast with its delivery progress.
+     */
     router.get("/:id", handle(async (req, res) => {
         const row = await broadcasts.find(idParam(req));
         if (!row) {
@@ -72,6 +95,10 @@ export function broadcastRoutes(broadcasts: BroadcastService, audit: AdminAuditS
         res.json({broadcast: row});
     }));
 
+    /**
+     * `POST /api/admin/broadcast/:id/cancel` - Stops a broadcast that is still sending (superadmin
+     * only).
+     */
     router.post("/:id/cancel", requireSuperadmin, handle(async (req, res) => {
         const row = await broadcasts.cancel(idParam(req));
         await audit.record(req, "broadcast.cancel", {entityType: "broadcast", entityId: row.id, entityLabel: row.subject.slice(0, 80)});

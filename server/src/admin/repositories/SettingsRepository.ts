@@ -1,10 +1,17 @@
 /** Data access for `app_settings`. Values are stored exactly as given (secrets already encrypted by the service). */
 import {Pool} from "pg";
 
+/**
+ * A setting as stored in `app_settings`.
+ */
 export interface StoredSetting {
+    /** Setting key, e.g. `SMTP_HOST`. */
     key: string;
+    /** Stored value; encrypted when {@link isSecret} is true. */
     value: string;
+    /** Whether the value is a secret (encrypted at rest, never returned to the browser). */
     isSecret: boolean;
+    /** When the setting was last changed. */
     updatedAt: Date;
 }
 

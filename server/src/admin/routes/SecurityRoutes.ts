@@ -22,6 +22,9 @@ import {requireSuperadmin} from "../middleware";
 import {SecurityRepository} from "../repositories/SecurityRepository";
 import {AdminAuditService} from "../services/AdminAuditService";
 
+/**
+ * Milliseconds in an hour.
+ */
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -33,6 +36,10 @@ export function securityRoutes(pool: Pool, audit: AdminAuditService): Router {
     const router = Router();
     const repo = new SecurityRepository(pool);
 
+    /**
+     * `GET /api/admin/security/summary` - Security figures of the last 24 hours (events per kind,
+     * blocked addresses, locked accounts).
+     */
     router.get("/summary", handle(async (_req, res) => {
         await appService.getSecurityEvents().flush();
         const since = new Date(Date.now() - 24 * HOUR_MS);
@@ -49,11 +56,19 @@ export function securityRoutes(pool: Pool, audit: AdminAuditService): Router {
         });
     }));
 
+    /**
+     * `GET /api/admin/security/traffic` - Recent request volume per minute and the busiest client
+     * addresses from the in-memory traffic monitor.
+     */
     router.get("/traffic", handle(async (_req, res) => {
         const monitor = appService.getTrafficMonitor();
         res.json({series: monitor.series(), topIps: monitor.topIps(15)});
     }));
 
+    /**
+     * `GET /api/admin/security/events` - Paged list of recorded security events, filterable by type
+     * and address.
+     */
     router.get("/events", handle(async (req, res) => {
         await appService.getSecurityEvents().flush();
         const {page, pageSize, limit, offset} = paging(req);
@@ -61,16 +76,28 @@ export function securityRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `GET /api/admin/security/top-ips?hours=` - The addresses that caused the most security events
+     * in the last 1-720 hours.
+     */
     router.get("/top-ips", handle(async (req, res) => {
         await appService.getSecurityEvents().flush();
         const hours = Math.min(24 * 30, Math.max(1, Math.floor(Number(req.query.hours)) || 24));
         res.json({items: await repo.topIps(new Date(Date.now() - hours * HOUR_MS), 20)});
     }));
 
+    /**
+     * `GET /api/admin/security/lockouts` - Accounts currently locked out after too many failed
+     * sign-ins.
+     */
     router.get("/lockouts", handle(async (_req, res) => {
         res.json({items: await repo.listLockouts()});
     }));
 
+    /**
+     * `POST /api/admin/security/lockouts/:userId/clear` - Lifts the lockout of an account
+     * (superadmin only).
+     */
     router.post("/lockouts/:userId/clear", requireSuperadmin, handle(async (req, res) => {
         const userId = idParam(req, "userId");
         if (!(await repo.clearLockout(userId))) {
@@ -80,10 +107,17 @@ export function securityRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({message: "Lockout cleared."});
     }));
 
+    /**
+     * `GET /api/admin/security/blocked-ips` - Lists the blocked IP addresses.
+     */
     router.get("/blocked-ips", handle(async (_req, res) => {
         res.json({items: await repo.listBlockedIps()});
     }));
 
+    /**
+     * `POST /api/admin/security/blocked-ips` - Blocks an IP address, optionally for a limited time
+     * and with a reason (superadmin only).
+     */
     router.post("/blocked-ips", requireSuperadmin, handle(async (req, res) => {
         const ip = text(req.body?.ip);
         if (!ip || net.isIP(ip) === 0) {
@@ -104,6 +138,10 @@ export function securityRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.status(201).json({items: await repo.listBlockedIps()});
     }));
 
+    /**
+     * `DELETE /api/admin/security/blocked-ips/:ip` - Removes an address from the blocklist
+     * (superadmin only).
+     */
     router.delete("/blocked-ips/:ip", requireSuperadmin, handle(async (req, res) => {
         const ip = String(req.params.ip);
         if (!(await repo.unblockIp(ip))) {
@@ -114,12 +152,19 @@ export function securityRoutes(pool: Pool, audit: AdminAuditService): Router {
         res.json({items: await repo.listBlockedIps()});
     }));
 
+    /**
+     * `GET /api/admin/security/sessions` - Paged list of the users' sessions active during the last
+     * 30 days.
+     */
     router.get("/sessions", handle(async (req, res) => {
         const {page, pageSize, limit, offset} = paging(req);
         const {rows, total} = await repo.listActiveUserSessions(new Date(Date.now() - 30 * 24 * HOUR_MS), limit, offset);
         res.json({items: rows, total, page, pageSize});
     }));
 
+    /**
+     * `POST /api/admin/security/sessions/:id/revoke` - Signs a user session out (superadmin only).
+     */
     router.post("/sessions/:id/revoke", requireSuperadmin, handle(async (req, res) => {
         const id = idParam(req);
         if (!(await repo.revokeUserSession(id))) {

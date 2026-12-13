@@ -21,19 +21,39 @@ import {ValidationError} from "../../errors/DomainError";
 import {handle} from "../http";
 import {geoAvailable, locate} from "../services/GeoLocator";
 
+/**
+ * Look-back windows, in days, the login map can show.
+ */
 const PERIODS = [7, 30, 90, 365];
+/**
+ * Maximum number of distinct addresses read per query, to bound memory and time on busy instances.
+ */
 const MAX_ADDRESSES = 5000;
 
+/**
+ * One marker on the login map: all the addresses that geolocate to the same coordinates (rounded to
+ * two decimals) added up.
+ */
 interface Point {
+    /** Latitude in degrees. */
     lat: number;
+    /** Longitude in degrees. */
     lon: number;
+    /** City the addresses geolocate to (may be empty). */
     city: string;
+    /** Region or state (may be empty). */
     region: string;
+    /** Country of the location. */
     country: string;
+    /** Successful sign-ins from this location. */
     logins: number;
+    /** Distinct accounts that signed in from here (a lower bound, because accounts seen from several addresses cannot be summed). */
     accounts: number;
+    /** Failed sign-in attempts from this location. */
     failed: number;
+    /** Number of distinct IP addresses merged into this marker. */
     addresses: number;
+    /** ISO timestamp of the latest successful sign-in, or null if there was none. */
     lastLogin: string | null;
 }
 
@@ -44,6 +64,11 @@ interface Point {
 export function mapRoutes(pool: Pool): Router {
     const router = Router();
 
+    /**
+     * `GET /api/admin/map/logins?days=` - Geolocated sign-in activity for the map: successful
+     * logins (from the activity log) and failures (from the security events) grouped into points,
+     * plus how many events could not be located.
+     */
     router.get("/logins", handle(async (req, res) => {
         const days = req.query.days === undefined ? 30 : Number(req.query.days);
         if (!PERIODS.includes(days)) {
@@ -67,6 +92,16 @@ export function mapRoutes(pool: Pool): Router {
         let unlocated = 0;
         let loginsTotal = 0;
         let failedTotal = 0;
+        /**
+         * Adds the activity of one address to the marker for its location, creating the marker the
+         * first time. Addresses that cannot be geolocated are counted in `unlocated` instead.
+         *
+         * @param ip Client address.
+         * @param logins Successful sign-ins from it.
+         * @param accounts Distinct accounts that signed in from it.
+         * @param failed Failed attempts from it.
+         * @param last Time of its latest successful sign-in, if known.
+         */
         const add = (ip: string, logins: number, accounts: number, failed: number, last: Date | null) => {
             const place = locate(ip);
             if (!place) {
