@@ -66,9 +66,11 @@ export class Logger {
     /** Absolute path to the log file (`<logDir>/bookStorage.log`). */
     private readonly logFilePath: string;
 
-    private readonly format: LogFormat;
-    private readonly maxBytes: number;
-    private readonly maxFiles: number;
+    private format: LogFormat = "json";
+    private maxBytes = DEFAULT_MAX_SIZE_MB * 1024 * 1024;
+    private maxFiles = DEFAULT_MAX_FILES;
+    private accessLog = false;
+    private failedUsernames = true;
     private readonly hostName = os.hostname();
     /** Bytes in the current log file, tracked so rotation needs no `stat` per line. */
     private size = 0;
@@ -80,14 +82,34 @@ export class Logger {
         this.logDir = path.resolve(logDir);
         this.ensureLogDirectoryExists();
         this.logFilePath = path.join(this.logDir, `bookStorage.log`);
-        this.format = process.env.LOG_FORMAT?.trim().toLowerCase() === "text" ? "text" : "json";
-        this.maxBytes = envInt(process.env.LOG_MAX_SIZE_MB, DEFAULT_MAX_SIZE_MB) * 1024 * 1024;
-        this.maxFiles = Math.max(1, envInt(process.env.LOG_MAX_FILES, DEFAULT_MAX_FILES));
+        this.configure(process.env);
         try {
             this.size = fs.statSync(this.logFilePath).size;
         } catch {
             this.size = 0;
         }
+    }
+
+    /**
+     * Applies the `LOG_*` settings. Called again when they are changed in the admin portal, so no restart is needed.
+     * @param env `process.env`, or `process.env` with the portal overrides on top.
+     */
+    public configure(env: NodeJS.ProcessEnv): void {
+        this.format = env.LOG_FORMAT?.trim().toLowerCase() === "text" ? "text" : "json";
+        this.maxBytes = envInt(env.LOG_MAX_SIZE_MB, DEFAULT_MAX_SIZE_MB) * 1024 * 1024;
+        this.maxFiles = Math.max(1, envInt(env.LOG_MAX_FILES, DEFAULT_MAX_FILES));
+        this.accessLog = env.LOG_ACCESS === "true";
+        this.failedUsernames = env.LOG_FAILED_USERNAMES !== "false";
+    }
+
+    /** @returns Whether successful requests are logged too (`LOG_ACCESS`). */
+    public logsAccess(): boolean {
+        return this.accessLog;
+    }
+
+    /** @returns Whether the username typed into a failed sign-in is logged (`LOG_FAILED_USERNAMES`). */
+    public logsFailedUsernames(): boolean {
+        return this.failedUsernames;
     }
 
     /** @returns Absolute path of the log file (read by the admin portal's log viewer). */

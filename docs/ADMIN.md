@@ -250,6 +250,7 @@ and a test checks that a book title never appears in the admin API's output.
 | Single sign-on | issuer, client id/secret, redirect URI, scopes, groups claim, SSO only |
 | API keys | Google Books and LibraryThing keys, each with a **Test key** button that makes one real request to the provider (with the key typed in the field, or the saved one) and says whether it was accepted, refused, out of quota, or unreachable |
 | Upload limits | ebook and import file size |
+| Logging | log format, access log, usernames of failed sign-ins, rotation size and count (see [LOGGING.md](LOGGING.md)) |
 | Inactive accounts | delete after N days, warn M days before |
 | Admin portal | deletion grace period, version check on/off |
 | Notifications | which events email the admins (edited on the Notifications page) |

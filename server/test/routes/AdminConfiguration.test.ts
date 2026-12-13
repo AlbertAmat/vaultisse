@@ -79,6 +79,29 @@ describe("configuration sources", () => {
     });
 });
 
+describe("logging settings", () => {
+    const keys = ["LOG_FORMAT", "LOG_ACCESS", "LOG_FAILED_USERNAMES", "LOG_MAX_SIZE_MB", "LOG_MAX_FILES"];
+
+    it("applies them without a restart, after a fresh verification", async () => {
+        const admin = await createLoggedInAdmin(apps.admin());
+        const logger = appService.getLogger();
+        const items = (await admin.agent.get("/api/admin/settings")).body.groups.find((g: any) => g.id === "logging").items;
+        expect(items.map((i: any) => i.key).sort()).toEqual([...keys].sort());
+
+        await admin.reauth();
+        try {
+            const saved = await setSettings(admin, {LOG_ACCESS: "true", LOG_FAILED_USERNAMES: "false"});
+            expect(saved.status).toBe(200);
+            expect(logger.logsAccess()).toBe(true);
+            expect(logger.logsFailedUsernames()).toBe(false);
+        } finally {
+            await setSettings(admin, Object.fromEntries(keys.map((key) => [key, null])));
+        }
+        expect(logger.logsAccess()).toBe(false);
+        expect(logger.logsFailedUsernames()).toBe(true);
+    });
+});
+
 describe("danger zone: reset to environment variables", () => {
     it("needs a fresh verification, a typed confirmation and the emailed code, and then resets everything saved", async () => {
         const admin = await createLoggedInAdmin(apps.admin());

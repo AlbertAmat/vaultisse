@@ -716,6 +716,7 @@ export class AppService {
         const mailConfig = MailService.readConfig(env);
         const inactivityConfig = InactivityService.readConfig(env, mailConfig !== null);
 
+        this.m_logger.configure(env);
         this.m_mailService.reconfigure(mailConfig);
         this.m_inactivityConfig = inactivityConfig;
         this.m_registrationEnabled = env.REGISTRATION_ENABLED !== "false";

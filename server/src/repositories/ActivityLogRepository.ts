@@ -7,7 +7,7 @@
  */
 import {Pool, PoolClient} from "pg";
 import {ActivityAction} from "@vaultisse/types/user/ActivityAction";
-import {logEvent} from "../utils/EventLog";
+import {logEvent, logsFailedUsernames} from "../utils/EventLog";
 
 const DESCRIPTION: Record<string, string> = {
     [ActivityAction.LOGIN]: "User signed in",
@@ -60,7 +60,7 @@ export class ActivityLogRepository {
         const {ip, attemptedUsername, reason, stage, ...rest} = options.metadata ?? {};
         const failed = action === ActivityAction.LOGIN_FAILED;
         const why = [stage ? `stage=${String(stage)}` : "", reason ? `reason=${String(reason)}` : ""].filter(Boolean).join(" ");
-        const showName = failed && typeof attemptedUsername === "string" && process.env.LOG_FAILED_USERNAMES !== "false";
+        const showName = failed && typeof attemptedUsername === "string" && logsFailedUsernames();
         logEvent({
             dataset: "vaultisse.auth",
             action,

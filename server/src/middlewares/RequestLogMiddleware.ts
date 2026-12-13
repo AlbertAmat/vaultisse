@@ -101,7 +101,7 @@ export function requestLogger(component: "api" | "admin" = "api") {
         res.on("finish", bindRequestContext(() => {
             const failed = res.statusCode >= 400;
             const path = safePath(req);
-            if (res.locals.eventLogged || (!failed && (process.env.LOG_ACCESS !== "true" || QUIET_PATHS.has(path) || !/^\/(api|opds)\b/.test(path)))) {
+            if (res.locals.eventLogged || (!failed && (!appService.getLogger().logsAccess() || QUIET_PATHS.has(path) || !/^\/(api|opds)\b/.test(path)))) {
                 return;
             }
             const admin = (req as Request & {admin?: {id: number; email: string}}).admin;

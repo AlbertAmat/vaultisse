@@ -59,6 +59,14 @@ describe("Logger", () => {
         expect(record.service.name).toBe("vaultisse");
     });
 
+    it("takes new settings from configure() without being recreated", () => {
+        logger = new Logger(dir);
+        logger.configure({LOG_FORMAT: "text", LOG_ACCESS: "true", LOG_FAILED_USERNAMES: "false"});
+        expect([logger.getFormat(), logger.logsAccess(), logger.logsFailedUsernames()]).toEqual(["text", true, false]);
+        logger.configure({});
+        expect([logger.getFormat(), logger.logsAccess(), logger.logsFailedUsernames()]).toEqual(["json", false, true]);
+    });
+
     it("writes the older text format when LOG_FORMAT=text", async () => {
         process.env.LOG_FORMAT = "text";
         logger = new Logger(dir);

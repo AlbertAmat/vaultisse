@@ -64,7 +64,8 @@ Messages are cut at 16,000 characters.
 
 ## Settings
 
-All optional; set them in `.env`, then recreate the `app` container.
+All optional; set them in `.env`, then recreate the `app` container. With the admin portal on, the five `LOG_*`
+variables can also be changed under **Settings > Logging**, which applies them at once and wins over `.env`.
 
 | Variable | Default | Effect |
 | --- | --- | --- |

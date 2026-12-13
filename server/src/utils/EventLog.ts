@@ -110,6 +110,11 @@ export function setEventLogger(logger: Logger | null): void {
     sink = logger;
 }
 
+/** @returns The logger's `LOG_FAILED_USERNAMES` setting; on (the default) while no logger is set. */
+export function logsFailedUsernames(): boolean {
+    return sink?.logsFailedUsernames() ?? true;
+}
+
 /**
  * @param value Anything from an audit entry's metadata.
  * @param depth How deep we are.

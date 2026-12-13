@@ -24,7 +24,7 @@ export interface SettingDefinition {
     testable?: boolean;
 }
 
-export type SettingGroupId = "security" | "notifications" | "email" | "registration" | "sso" | "metadata" | "limits" | "inactivity" | "retention" | "admin";
+export type SettingGroupId = "security" | "notifications" | "email" | "registration" | "sso" | "metadata" | "limits" | "inactivity" | "retention" | "logging" | "admin";
 
 export const SETTING_GROUPS: {id: SettingGroupId; label: string; description: string}[] = [
     {id: "email", label: "Email (SMTP)", description: "Outgoing mail for verification links and notifications. Leave host and from empty to run without email."},
@@ -33,6 +33,7 @@ export const SETTING_GROUPS: {id: SettingGroupId; label: string; description: st
     {id: "metadata", label: "API keys", description: "Keys for the services that look up book details and covers by ISBN. Each one can be tested before you save it."},
     {id: "limits", label: "Upload limits", description: "Largest files users can upload."},
     {id: "inactivity", label: "Inactive accounts", description: "Permanently deletes accounts nobody has used for a while. Leave the days empty to never delete."},
+    {id: "logging", label: "Logging", description: "What the server log file contains and how large it may grow. See docs/LOGGING.md."},
     {id: "retention", label: "Data retention", description: "How long each kind of log is kept. Edited on the Data retention page."},
     {id: "security", label: "Automatic IP blocking", description: "Blocks an address that keeps failing to sign in. Edited on the Security page."},
     {id: "notifications", label: "Admin notifications", description: "Which events email the admins. Edited on the Notifications page."},
@@ -66,6 +67,12 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
 
     {key: "MAX_EBOOK_FILE_SIZE_MB", group: "limits", label: "Largest ebook file (MB)", description: "EPUB, PDF and Kindle uploads.", type: "number", defaultValue: "10", min: 1},
     {key: "MAX_IMPORT_FILE_SIZE_MB", group: "limits", label: "Largest import file (MB)", description: "Library import CSV/JSON.", type: "number", defaultValue: "10", min: 1},
+
+    {key: "LOG_FORMAT", group: "logging", label: "Log format", description: "json writes one object per line for a SIEM; text writes plain lines.", type: "select", options: ["json", "text"], defaultValue: "json"},
+    {key: "LOG_ACCESS", group: "logging", label: "Log successful requests", description: "Adds one line per API request, not only for errors.", type: "boolean", defaultValue: "false"},
+    {key: "LOG_FAILED_USERNAMES", group: "logging", label: "Log usernames of failed sign-ins", description: "Helps spot password spraying. Turn off if you'd rather not record what was typed.", type: "boolean", defaultValue: "true"},
+    {key: "LOG_MAX_SIZE_MB", group: "logging", label: "Rotate the log at (MB)", description: "0 = never rotate.", type: "number", defaultValue: "50", min: 0},
+    {key: "LOG_MAX_FILES", group: "logging", label: "Rotated files to keep", description: "Older copies are deleted at the next rotation.", type: "number", defaultValue: "5", min: 1},
 
     {key: "ACCOUNT_INACTIVITY_DAYS", group: "inactivity", label: "Delete after (days)", description: "Permanently deletes inactive accounts, and libraries only they belong to.", type: "number", min: 1},
     {key: "ACCOUNT_DELETION_NOTICE_DAYS", group: "inactivity", label: "Warn before deletion (days)", description: "Needs email, and must be smaller than the days above. Empty = no warning.", type: "number", min: 1},
