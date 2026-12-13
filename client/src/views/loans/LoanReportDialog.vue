@@ -95,35 +95,55 @@ import LoansController from "@/controller/loans/LoansController";
 import {api} from "@/plugins/api";
 import {appSnackbarController, SnackbarType} from "@/components/appSnackbar/AppSnackbarController";
 
+/**
+ * Props of the dialog.
+ */
 interface Props {
+	/** Controller of the loans page. */
 	controller: LoansController,
+	/** Whether the dialog is open (`v-model`). */
 	modelValue: boolean
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/**
+ * Events emitted by the dialog.
+ */
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: boolean): void
 }>()
 
+/** Two-way binding of the dialog's open state. */
 const dialog = computed({
 	get: () => props.modelValue,
 	set: (val: boolean) => emit('update:modelValue', val),
 })
 
+/** True while the report is being generated. */
 const loading: Ref<boolean> = ref(false);
+/** Start of the report period (ISO date). */
 const dateFrom: Ref<string | null> = ref(null);
+/** End of the report period (ISO date). */
 const dateTo: Ref<string | null> = ref(null);
+/** Customer group filter, or null for all groups. */
 const groupId: Ref<number | null> = ref(null);
+/** Customer filter, or null for all customers. */
 const customerId: Ref<number | null> = ref(null);
 
+/** Items of the group filter, with an "all groups" entry first. */
 const groupItems = computed(() => [
 	{title: t(AppLabels.ALL_GROUPS), value: null},
 	...props.controller.getGroups().map((group) => ({title: group.name, value: group.id})),
 ]);
 
+/** Items of the customer filter, with an "all customers" entry first. */
 const customerItems = computed(() => [
 	{title: t(AppLabels.ALL_CUSTOMERS), value: null},
 	...props.controller.getCustomers()
@@ -131,6 +151,7 @@ const customerItems = computed(() => [
 		.map((customer) => ({title: customer.name, value: customer.id})),
 ]);
 
+/** Whether a report can be generated: both dates are set and none is running. */
 const canGenerate = computed(() => !!dateFrom.value && !!dateTo.value && !loading.value);
 
 // Changing the group can leave a previously-picked customer out of it.
@@ -140,10 +161,19 @@ watch(groupId, () => {
 	}
 });
 
+/**
+ * Formats an ISO date in the user's locale.
+ * @param iso The ISO date string.
+ * @returns The localized date.
+ */
 function formatDate(iso: string): string {
 	return new Date(iso).toLocaleDateString();
 }
 
+/**
+ * Loads the loan history of the period and filters and downloads it as an Excel file; shows an
+ * error message when there are no loans.
+ */
 async function generateReport() {
 	if (!canGenerate.value || !dateFrom.value || !dateTo.value) {
 		return;
@@ -197,6 +227,9 @@ async function generateReport() {
 	}
 }
 
+/**
+ * Resets the filters and closes the dialog.
+ */
 function closeDialog() {
 	dateFrom.value = null;
 	dateTo.value = null;

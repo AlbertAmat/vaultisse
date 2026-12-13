@@ -126,33 +126,53 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {useI18n} from "vue-i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Props of the dialog.
+ */
 interface Props {
+	/** Controller of the settings page. */
 	controller: SettingsController,
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/** Whether the dialog is open. */
 const dialog = ref(false);
 
+/** True while the password change is being sent. */
 const loading = ref(false);
 
+/** Whether the current password is shown in clear text. */
 const show1 = ref(false);
+/** Whether the new password is shown in clear text. */
 const show2 = ref(false);
+/** Whether the repeated new password is shown in clear text. */
 const show3 = ref(false);
 
+/** Error message returned by the server, or null. */
 const error = ref(null);
 
 
+/** The current password. */
 const currentPassword = ref("");
+/** The new password. */
 const newPassword1 = ref("");
+/** The new password repeated. */
 const newPassword2 = ref("");
 
 // Individual password rule checks
 const hasMinLength = computed(() => newPassword1.value.length >= 8);
+/** Whether the new password has an uppercase letter. */
 const hasUppercase = computed(() => /[A-Z]/.test(newPassword1.value));
+/** Whether the new password has a digit. */
 const hasNumber = computed(() => /[0-9]/.test(newPassword1.value));
+/** Whether the new password has a special character. */
 const hasSpecialChar = computed(() => /[^A-Za-z0-9]/.test(newPassword1.value));
 
 // Combined "all rules met" check (optional)
@@ -163,12 +183,17 @@ const allRulesMet = computed(() =>
 	hasSpecialChar.value
 );
 
+/** Message shown when the repeated password differs from the new one; empty otherwise. */
 const passwordMismatchMessage = computed(() => {
 	if (!newPassword2.value) return ""; // No message if empty
 	if (newPassword1.value !== newPassword2.value) return t(AppLabels.USERCONF_PASSWORD_NOT_MATCH);
 	return "";
 });
 
+/**
+ * Sends the password change; on success shows a confirmation, clears the form and closes the
+ * dialog, on failure shows the server's message.
+ */
 async function changePassword() {
 	if (newPassword1.value !== newPassword2.value) {
 		alert(t(AppLabels.USERCONF_PASSWORD_NOT_MATCH));

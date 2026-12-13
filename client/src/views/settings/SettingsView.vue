@@ -303,47 +303,55 @@ import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {useI18n} from "vue-i18n";
 import {applyTheme} from "@/plugins/theme";
 
+/**
+ * Page controller: loads and updates the signed-in user's profile.
+ */
 const controller = new SettingsController();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
 /**
- *
+ * True while the profile is being saved.
  */
 const saving: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while the profile picture is being removed.
  */
 const deletingImage: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while a new profile picture is being uploaded.
  */
 const uploadingImage: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while the theme change is being saved.
  */
 const switchingTheme: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while the collapsed-sidebar preference is being saved.
  */
 const switchingSidebarRail: Ref<boolean> = ref(false);
 
 /**
- *
+ * Editable display name.
  */
-
 const name: Ref<string> = ref(controller.getUser().getName());
+/** Editable email address. */
 const email: Ref<string> = ref(controller.getUser().getEmail());
+/** Editable language code. */
 const language: Ref<string> = ref(controller.getUser().getLanguage());
+/** Editable region code (for date and number formats). */
 const region: Ref<string> = ref(controller.getUser().getRegion());
 
 /** Whether the email field differs from the loaded user - changing it requires re-entering the current password (server-enforced, see PUT /user). */
 const emailChanged = computed(() => email.value !== controller.getUser().getEmail());
+/** Current password, required to confirm an email change. */
 const currentPasswordForEmail: Ref<string> = ref("");
+/** Whether the current password is shown in clear text. */
 const showCurrentPasswordForEmail: Ref<boolean> = ref(false);
 
 // TODO: USE system_languages table
@@ -356,6 +364,9 @@ const supportedLanguages = [
 	{text: "German", value: "de"},
 ]
 
+/**
+ * Regions offered in the region picker (`code` = ISO country code).
+ */
 const regions = [
 	{"code": "AU", "region": "Australia"},
 	{"code": "BR", "region": "Brazil"},
@@ -375,6 +386,9 @@ const regions = [
 	{"code": "US", "region": "United States"}
 ]
 
+/**
+ * Disables the save button while saving or when name, email or language is empty.
+ */
 const disableSave = computed(() => {
 	const empty = name.value.trim().length === 0 || email.value.trim().length === 0 || language.value.trim().length === 0 || saving.value;
 	const missingPasswordForEmail = emailChanged.value && currentPasswordForEmail.value.trim().length === 0;
@@ -385,6 +399,9 @@ const disableSave = computed(() => {
 	return empty || equal || missingPasswordForEmail;
 })
 
+/**
+ * Saves the edited profile fields (and the current password when the email changed).
+ */
 async function save() {
 	try {
 		saving.value = true;
@@ -434,6 +451,9 @@ async function toggleSidebarRail(checked: boolean | null) {
 	}
 }
 
+/**
+ * Deletes the user's profile picture.
+ */
 async function removeImage() {
 	try {
 		deletingImage.value = true;
@@ -443,6 +463,9 @@ async function removeImage() {
 	}
 }
 
+/**
+ * Opens the file picker and uploads the chosen PNG or JPEG picture as the profile picture.
+ */
 function changeImage() {
 	const input = document.getElementById('fileInput');
 
