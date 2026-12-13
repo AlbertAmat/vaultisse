@@ -202,8 +202,13 @@ import BookItemModel from "@/model/book/BookItem";
 /** Hides catalog-editing actions for roles that can't edit the catalog (readonly, borrower). */
 const canEditCatalog = applicationService.canEditCatalog();
 
+/**
+ * Page controller: holds the search/filter/sort state, the loaded pages of books and the paging
+ * cursor, and talks to the books API.
+ */
 const model = new SearchController();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
 /**
@@ -242,20 +247,26 @@ const groupedBooks = computed(() => {
 	return named;
 });
 
+/** Whether the "add book by ISBN" dialog is open. */
 const createBookIsbnDialog: Ref<boolean> = ref(false);
+/** Whether the "add book manually" dialog is open. */
 const createBookManuallyDialog: Ref<boolean> = ref(false);
+/** Whether the "import books" dialog is open. */
 const importDialog: Ref<boolean> = ref(false);
 
 /**
- *
+ * True while the next page of books is being fetched; stops the scroll handler from requesting the
+ * same page twice.
  */
 const loadingBooks: Ref<boolean> = ref(false);
 
 /**
- *
+ * The sentinel element rendered after the last book card. Once it scrolls near the viewport, the
+ * next page is loaded.
  */
 const infiniteScrollTrigger: Ref<HTMLElement | null> = ref(null);
 
+/** Entries of the sort dropdown: translated title paired with the `SortType` sent to the server. */
 const sortOptions = computed(() => [
 	{title: t(AppLabels.SORT_NAME_ASC), value: SortType.NAME_ASC},
 	{title: t(AppLabels.SORT_NAME_DESC), value: SortType.NAME_DESC},
@@ -274,7 +285,8 @@ const sortOptions = computed(() => [
 ])
 
 /**
- *
+ * Fetches the next page of results when there is one and no request is already running; the loading
+ * flag is cleared even if the request fails.
  */
 async function loadMoreBooks() {
 	if (model.hasNextPage() && !loadingBooks.value) {
@@ -297,6 +309,10 @@ async function loadMoreBooks() {
  */
 const SCROLL_TRIGGER_MARGIN = 300;
 
+/**
+ * Scroll listener of the scroll container: when the sentinel is within `SCROLL_TRIGGER_MARGIN`
+ * pixels of the viewport bottom, loads more books.
+ */
 function handleScroll() {
 	const trigger = infiniteScrollTrigger.value;
 	if (trigger) {
@@ -307,6 +323,7 @@ function handleScroll() {
 	}
 }
 
+/** Registers the scroll listener and exposes this view's controller to the app bar's filter button. */
 onMounted(async () => {
 	// Attach scroll listener
 	document.getElementById("scroller")!.addEventListener("scroll", handleScroll);
@@ -316,6 +333,7 @@ onMounted(async () => {
 	activeSearchController.value = model;
 });
 
+/** Removes the scroll listener and releases the shared controller reference when leaving the view. */
 onUnmounted(() => {
 	document.getElementById("scroller")!.removeEventListener("scroll", handleScroll);
 
@@ -324,6 +342,7 @@ onUnmounted(() => {
 	}
 });
 
+/** Reloads the first page from scratch whenever the URL query (search text, filters) changes, including on first render. */
 watch(() => router.currentRoute.value.query, () => {
 	model.fetchBooks(true);
 }, {immediate: true})
