@@ -12,31 +12,59 @@ import {findSetting} from "./settingsCatalog";
 /** An admin whose access wasn't confirmed for this long counts as overdue. */
 export const ACCESS_REVIEW_DAYS = 180;
 
+/**
+ * Result of a control once what the portal measured and what an admin declared are combined:
+ * `compliant`, `partial`, `gap` (measured as failing), `planned`, `not_assessed` or
+ * `not_applicable`.
+ */
 export type ControlOutcome = "compliant" | "partial" | "gap" | "planned" | "not_assessed" | "not_applicable";
 
+/**
+ * One control of the catalog together with its measured and declared state, as shown on the
+ * compliance page.
+ */
 export interface ControlView {
+    /** Control id in the catalog, e.g. `A.5.15`. */
     id: string;
+    /** Short name of the control. */
     title: string;
+    /** Group of the control in the ISO 27001 Annex A (organisational, people, physical, technological). */
     area: ControlDef["area"];
+    /** What the control requires, in one sentence. */
     summary: string;
+    /** Practical advice on how to meet it. */
     howTo: string;
+    /** Matching clauses of ISO 27001 and, where applicable, GDPR and SOC 2. */
     refs: {iso: string; gdpr?: string; soc2?: string};
     /** What the portal measured, or null when the control can't be measured. */
     measured: CheckResult | null;
+    /** What an admin recorded for the control, or null when nothing was recorded. */
     record: ControlRecord | null;
+    /** The resulting state. */
     outcome: ControlOutcome;
+    /** Whether the declared next review date has passed. */
     reviewOverdue: boolean;
 }
 
+/**
+ * The complete compliance overview.
+ */
 export interface Overview {
+    /** When the overview was computed (ISO timestamp). */
     generatedAt: string;
     /** 0-100, over the controls that apply. */
     score: number;
+    /** Number of controls in each outcome. */
     counts: Record<ControlOutcome, number>;
+    /** All controls with their state. */
     controls: ControlView[];
+    /** Things that need an admin's attention now (overdue reviews, unreported incidents, ...), each with the page section to open. */
     attention: {kind: string; text: string; link: string}[];
 }
 
+/**
+ * Weight of each outcome in the score; `null` outcomes are left out of the calculation.
+ */
 const SCORE: Record<ControlOutcome, number | null> = {compliant: 1, partial: 0.5, gap: 0, planned: 0, not_assessed: 0, not_applicable: null};
 
 /** @returns The outcome of a control from what was measured and what was declared. */
@@ -60,6 +88,11 @@ export function outcomeOf(measured: CheckResult | null, declared: ControlStatus 
     }
 }
 
+/**
+ * Converts a possibly missing string to a number, using 0 for anything that is not a finite number.
+ *
+ * @param value Text from a settings lookup.
+ */
 const num = (value: string | undefined): number => {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : 0;
@@ -67,6 +100,9 @@ const num = (value: string | undefined): number => {
 
 /** Evaluates controls. */
 export class ComplianceService {
+    /**
+     * Storage of the declared control records, registers and incidents.
+     */
     private readonly repo: ComplianceRepository;
 
     /**
@@ -76,6 +112,13 @@ export class ComplianceService {
         this.repo = new ComplianceRepository(pool);
     }
 
+    /**
+     * Runs a query that returns one number.
+     *
+     * @param sql Query returning a single column in a single row.
+     * @param params Query parameters.
+     * @returns The number, or 0 when there is no row.
+     */
     private async scalar(sql: string, params: unknown[] = []): Promise<number> {
         const result = await this.pool.query(sql, params);
         return Number(Object.values(result.rows[0] ?? {})[0] ?? 0);
@@ -119,10 +162,20 @@ export class ComplianceService {
         const dataRequests = (await this.pool.query(
             `SELECT COUNT(*)::int AS open, COUNT(*) FILTER (WHERE due_at < CURRENT_TIMESTAMP)::int AS overdue FROM data_requests WHERE status IN ('open', 'processing')`)).rows[0];
         const retention = new RetentionService(this.pool);
+        /**
+         * Looks up the retention period in days of one kind of record.
+         *
+         * @param id Id of the retention item.
+         */
         const days = (id: string) => retention.days(RETENTION_ITEMS.find((item) => item.id === id)!);
         const jobsFailing = await appService.getJobs().failingCount().catch(() => 0);
         const highRisks = await this.scalar("SELECT COUNT(*)::int FROM compliance_register WHERE kind = 'risk' AND status = 'active' AND rating = 'high'");
 
+        /**
+         * Reads a setting as text, falling back to its catalog default.
+         *
+         * @param key Setting key.
+         */
         const value = (key: string): string => {
             const raw = settings.get(key);
             return raw === undefined || raw === "" ? String(findSetting(key)?.defaultValue ?? "") : raw;

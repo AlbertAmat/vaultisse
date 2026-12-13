@@ -13,11 +13,20 @@ import {ConflictError, NotFoundError} from "../../errors/DomainError";
 import {appService} from "../../AppService";
 import {Logger} from "../../utils/Logger";
 
+/**
+ * What started a run: the timer (`schedule`) or an admin pressing "run now" (`manual`).
+ */
 export type JobTrigger = "schedule" | "manual";
 
+/**
+ * Definition of a background job, registered by the code that owns the work.
+ */
 export interface JobDef {
+    /** Unique id used in URLs and in the history. */
     id: string;
+    /** Display name. */
     name: string;
+    /** What the job does, in a sentence. */
     description: string;
     /** Human wording of when it runs, e.g. "Every hour". */
     schedule: string;
@@ -29,25 +38,47 @@ export interface JobDef {
     run: () => Promise<string | void>;
 }
 
+/**
+ * One recorded run of a job.
+ */
 export interface JobRun {
+    /** Primary key of the run. */
     id: number;
+    /** Job that ran. */
     jobId: string;
+    /** Whether it was scheduled or started by hand. */
     trigger: JobTrigger;
+    /** Outcome. */
     status: "ok" | "failed";
+    /** Sentence returned by the job, or the error message when it failed. */
     message: string | null;
+    /** When the run started. */
     startedAt: Date;
+    /** When it ended. */
     finishedAt: Date;
+    /** Duration in milliseconds. */
     durationMs: number;
+    /** Email of the admin who started it by hand, or null for scheduled runs. */
     runBy: string | null;
 }
 
+/**
+ * A job as the console shows it: definition, state and last result.
+ */
 export interface JobView {
+    /** Job id. */
     id: string;
+    /** Display name. */
     name: string;
+    /** What it does. */
     description: string;
+    /** Human wording of its schedule. */
     schedule: string;
+    /** Whether running it by hand needs recent re-authentication. */
     dangerous: boolean;
+    /** True while a run is in progress. */
     running: boolean;
+    /** Most recent run, or null if it never ran. */
     lastRun: JobRun | null;
     /** Estimate: the last start plus the interval (or soon after start-up when it never ran). */
     nextRunAt: Date | null;
@@ -55,13 +86,25 @@ export interface JobView {
     recentFailures: number;
 }
 
+/**
+ * Column list for a {@link JobRun}; expects `job_runs` aliased `r` and the admin who ran it as `a`.
+ */
 const RUN_COLUMNS = `r.id, r.job_id AS "jobId", r.trigger, r.status, r.message, r.started_at AS "startedAt", r.finished_at AS "finishedAt",
     (EXTRACT(EPOCH FROM (r.finished_at - r.started_at)) * 1000)::int AS "durationMs", a.email AS "runBy"`;
 
 /** Runs and records the background jobs. */
 export class JobService {
+    /**
+     * Registered jobs by id.
+     */
     private readonly jobs = new Map<string, JobDef>();
+    /**
+     * Ids of the jobs running right now, so the same job never runs twice at once.
+     */
     private readonly running = new Set<string>();
+    /**
+     * When this process started, used to estimate the next run of a job that never ran.
+     */
     private readonly bootedAt = new Date();
 
     /**
@@ -151,6 +194,17 @@ export class JobService {
         await this.run(id, "schedule").catch((error) => this.logger.error(`Job ${id} could not be recorded: ${error instanceof Error ? error.message : String(error)}`));
     }
 
+    /**
+     * Stores a finished run and prunes old ones.
+     *
+     * @param jobId Job that ran.
+     * @param trigger Why it ran.
+     * @param status Outcome.
+     * @param message Result sentence or error text.
+     * @param startedAt Start time.
+     * @param finishedAt End time.
+     * @param adminId Admin who started it, or null.
+     */
     private async record(jobId: string, trigger: JobTrigger, status: "ok" | "failed", message: string | null, startedAt: Date, finishedAt: Date, adminId: number | null): Promise<JobRun> {
         const result = await this.pool.query(
             `WITH inserted AS (

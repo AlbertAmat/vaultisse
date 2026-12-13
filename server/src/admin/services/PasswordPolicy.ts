@@ -6,6 +6,9 @@
 import {appService} from "../../AppService";
 import {findSetting} from "./settingsCatalog";
 
+/**
+ * How long admin passwords live and when reminders start.
+ */
 export interface PasswordPolicy {
     /** A password older than this many days must be replaced; 0 = passwords never expire. */
     maxAgeDays: number;
@@ -13,6 +16,12 @@ export interface PasswordPolicy {
     warnDays: number;
 }
 
+/**
+ * Reads a whole-number setting, falling back to its catalog default when it is missing or invalid.
+ *
+ * @param key Setting key.
+ * @returns The value, never negative.
+ */
 const read = (key: string): number => {
     const raw = appService.getSettings().get(key);
     const value = Number(raw === undefined || raw === "" ? findSetting(key)?.defaultValue : raw);

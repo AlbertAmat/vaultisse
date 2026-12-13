@@ -8,30 +8,56 @@
  */
 import {NextFunction, Request, Response} from "express";
 
+/**
+ * Request counters for one minute.
+ */
 interface Bucket {
+    /** Minute number (epoch milliseconds divided by 60000). */
     minute: number;
+    /** All requests answered in the minute. */
     total: number;
+    /** Answers with a 4xx status (except 429). */
     clientErrors: number;
+    /** Answers with a 5xx status. */
     serverErrors: number;
+    /** Answers with 429 Too Many Requests. */
     rateLimited: number;
+    /** Requests per client address, capped at {@link MAX_IPS_PER_MINUTE} addresses. */
     ips: Map<string, number>;
 }
 
+/**
+ * One point of the traffic chart.
+ */
 export interface TrafficPoint {
+    /** ISO timestamp of the start of the minute. */
     minute: string;
+    /** All requests answered. */
     total: number;
+    /** 4xx answers (except 429). */
     clientErrors: number;
+    /** 5xx answers. */
     serverErrors: number;
+    /** 429 answers. */
     rateLimited: number;
 }
 
+/**
+ * How many minutes of history are kept (one hour).
+ */
 const HISTORY_MINUTES = 60;
+/**
+ * How many recent minutes the "busiest addresses" ranking looks at.
+ */
 const TOP_WINDOW_MINUTES = 10;
 /** Distinct addresses tracked per minute; beyond this only already-seen ones are counted. */
 const MAX_IPS_PER_MINUTE = 5000;
 
 /** In-memory request statistics. */
 export class TrafficMonitor {
+    /**
+     * Counters per minute, keyed by minute number; minutes older than the history are dropped.
+     */
     private readonly buckets = new Map<number, Bucket>();
 
     /** Express middleware counting every response. Register it before the routes. */
@@ -40,6 +66,12 @@ export class TrafficMonitor {
         next();
     };
 
+    /**
+     * Counts one finished response in the current minute.
+     *
+     * @param ip Client address.
+     * @param status HTTP status that was sent.
+     */
     private count(ip: string, status: number): void {
         const bucket = this.current();
         bucket.total++;
@@ -58,6 +90,12 @@ export class TrafficMonitor {
         }
     }
 
+    /**
+     * Gets the counters of the current minute, creating them (and dropping minutes older than the
+     * history) when the minute has just started.
+     *
+     * @returns The current bucket.
+     */
     private current(): Bucket {
         const minute = Math.floor(Date.now() / 60000);
         let bucket = this.buckets.get(minute);

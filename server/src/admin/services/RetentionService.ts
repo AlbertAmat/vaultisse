@@ -13,12 +13,21 @@ import {Pool} from "pg";
 import {appService} from "../../AppService";
 import {findSetting} from "./settingsCatalog";
 
+/**
+ * A kind of record the portal purges after a configurable time.
+ */
 export interface RetentionItem {
+    /** Stable id, used in URLs and the purge report. */
     id: string;
+    /** Name of the setting holding the number of days. */
     key: string;
+    /** Short name shown in the console. */
     label: string;
+    /** What the records contain, in a sentence. */
     description: string;
+    /** Database table purged. */
     table: string;
+    /** Timestamp column compared with the cutoff. */
     column: string;
     /** Holds personal data (addresses, emails, who did what). */
     personal: boolean;
@@ -26,6 +35,9 @@ export interface RetentionItem {
     minDays: number;
 }
 
+/**
+ * Everything that can be purged, with its setting and the table and column it applies to.
+ */
 export const RETENTION_ITEMS: RetentionItem[] = [
     {id: "activity_log", key: "RETENTION_ACTIVITY_LOG_DAYS", label: "Sign-in and activity log", description: "When people signed in and from which address, and other recorded actions. Feeds the login map and the last-activity of an account.", table: "activity_log", column: "created_date", personal: true, minDays: 1},
     {id: "security_events", key: "RETENTION_SECURITY_EVENTS_DAYS", label: "Security events", description: "Failed sign-ins, rate limits and blocked requests, counted per address and minute.", table: "security_events", column: "bucket", personal: true, minDays: 1},
@@ -39,10 +51,17 @@ export const RETENTION_ITEMS: RetentionItem[] = [
 /** The shortest audit retention the database accepts. */
 export const AUDIT_FLOOR_DAYS = 90;
 
+/**
+ * A retention item with its current figures.
+ */
 export interface RetentionRow extends RetentionItem {
+    /** Days records are kept; 0 means forever. */
     days: number;
+    /** Value used when nothing is configured. */
     defaultDays: number;
+    /** Number of rows stored. */
     rows: number;
+    /** Timestamp of the oldest row, or null when the table is empty. */
     oldest: string | null;
     /** Rows already older than the period (the next purge removes them). */
     overdue: number;

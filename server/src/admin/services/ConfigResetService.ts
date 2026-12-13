@@ -10,14 +10,30 @@ import crypto from "crypto";
 import {appService} from "../../AppService";
 import {ValidationError} from "../../errors/DomainError";
 
+/**
+ * How long, in milliseconds, an emailed code stays valid (10 minutes).
+ */
 const VALID_MS = 10 * 60 * 1000;
+/**
+ * Minimum wait, in milliseconds, before a new code can be requested (one minute).
+ */
 const RESEND_AFTER_MS = 60 * 1000;
+/**
+ * Wrong guesses allowed before the code is discarded.
+ */
 const MAX_ATTEMPTS = 5;
 
+/**
+ * A code waiting to be entered by an admin.
+ */
 interface PendingCode {
+    /** SHA-256 of the code (salted); the code itself is never kept. */
     hash: string;
+    /** When the code stops being valid (epoch milliseconds). */
     expiresAt: number;
+    /** When it was issued (epoch milliseconds), for the resend delay. */
     requestedAt: number;
+    /** Wrong guesses so far. */
     attempts: number;
 }
 
@@ -29,9 +45,22 @@ export function maskEmail(email: string): string {
 
 /** Issues and checks the email codes that guard the configuration reset. */
 export class ConfigResetService {
+    /**
+     * Pending codes by admin id (in memory: a restart simply requires asking for a new code).
+     */
     private readonly pending = new Map<number, PendingCode>();
+    /**
+     * Random value mixed into every code hash, so hashes are useless outside this process.
+     */
     private readonly salt = crypto.randomBytes(16).toString("hex");
 
+    /**
+     * Hashes a code for storage and comparison.
+     *
+     * @param adminId Admin the code belongs to.
+     * @param code The code.
+     * @returns Hex digest.
+     */
     private hash(adminId: number, code: string): string {
         return crypto.createHash("sha256").update(`${this.salt}:${adminId}:${code}`).digest("hex");
     }

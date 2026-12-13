@@ -4,13 +4,24 @@
  */
 import zlib from "zlib";
 
+/**
+ * A file to put into a ZIP archive.
+ */
 export interface ZipEntry {
+    /** Path inside the archive. */
     name: string;
+    /** File content. */
     data: Buffer;
     /** Modification time; defaults to now. */
     date?: Date;
 }
 
+/**
+ * Converts a date to the packed MS-DOS date and time fields of a ZIP header.
+ *
+ * @param date The date; years before 1980 are raised to 1980, the earliest the format can store.
+ * @returns The time and date words.
+ */
 function dosDateTime(date: Date): {time: number; day: number} {
     const year = Math.max(1980, date.getFullYear());
     return {

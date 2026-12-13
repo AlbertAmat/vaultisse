@@ -5,21 +5,37 @@
  */
 import axios from "axios";
 
+/**
+ * GitHub repository whose releases are checked.
+ */
 const REPOSITORY = "AlbertAmat/vaultisse";
+/**
+ * How long, in milliseconds, a lookup result is reused (six hours), to stay far below GitHub's rate
+ * limit.
+ */
 const CACHE_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * What the console says about updates.
+ */
 export interface UpdateStatus {
     /** The version this server runs ("dev" for a development build). */
     installed: string;
     /** True for a build that isn't a release (APP_VERSION unset or not a version number). */
     isDevBuild: boolean;
+    /** Whether the check is switched on in the settings; when off GitHub is never contacted. */
     checkEnabled: boolean;
+    /** Latest release version, or null when unknown. */
     latest: string | null;
     /** Null when it can't be told (check off, failed, or a development build). */
     updateAvailable: boolean | null;
+    /** Link to the release notes. */
     releaseUrl: string | null;
+    /** ISO date the release was published. */
     publishedAt: string | null;
+    /** ISO timestamp of the last lookup. */
     checkedAt: string | null;
+    /** Error text when the last lookup failed. */
     error: string | null;
 }
 
@@ -50,6 +66,9 @@ export function isNewer(a: string, b: string): boolean {
 
 /** Cached "is there a newer version" lookup. */
 export class UpdateChecker {
+    /**
+     * The last lookup (time, version, link, publication date, error), or null before the first one.
+     */
     private cache: {at: number; latest: string | null; url: string | null; publishedAt: string | null; error: string | null} | null = null;
 
     /**
@@ -85,6 +104,9 @@ export class UpdateChecker {
         };
     }
 
+    /**
+     * Asks GitHub for the latest release and stores the answer (or the error) in the cache.
+     */
     private async refresh(): Promise<void> {
         try {
             const res = await axios.get(`https://api.github.com/repos/${REPOSITORY}/releases/latest`, {

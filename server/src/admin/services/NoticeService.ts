@@ -14,30 +14,60 @@ import {Logger} from "../../utils/Logger";
 import {AnnouncementRepository, AnnouncementRow} from "../repositories/AnnouncementRepository";
 import {SettingsRepository} from "../repositories/SettingsRepository";
 
+/**
+ * How often, in milliseconds, announcements and the maintenance state are reloaded from the
+ * database (30 seconds).
+ */
 const REFRESH_MS = 30 * 1000;
+/**
+ * Text shown to users when maintenance mode is on and the admins wrote no message of their own.
+ */
 export const DEFAULT_MAINTENANCE_MESSAGE = "The app is in maintenance mode. You can read your library, but changes are disabled for now.";
 
 /** Writes that stay possible during maintenance: signing in (the session is bookkeeping, not library data). */
 const ALLOWED_WRITE_PATHS = new Set(["/login", "/login/2fa"]);
 
+/**
+ * Whether the app is in maintenance mode (read-only for everybody).
+ */
 export interface MaintenanceState {
+    /** True while maintenance mode is on. */
     enabled: boolean;
+    /** Message shown to users. */
     message: string;
+    /** ISO timestamp of when it was switched on, or null. */
     since: string | null;
 }
 
 /** What the app shows its users. */
 export interface PublicNotice {
+    /** Banners currently in their display window. */
     announcements: {id: number; message: string; level: string}[];
+    /** The maintenance notice, or null when the app is not in maintenance. */
     maintenance: {message: string} | null;
 }
 
 /** Announcements and maintenance mode. */
 export class NoticeService {
+    /**
+     * Storage of announcements.
+     */
     private readonly announcements: AnnouncementRepository;
+    /**
+     * Storage of the maintenance switch (kept in the plain settings table).
+     */
     private readonly plain: SettingsRepository;
+    /**
+     * Announcements that are enabled and inside their date range, as of the last refresh.
+     */
     private active: AnnouncementRow[] = [];
+    /**
+     * Maintenance state as of the last refresh.
+     */
     private maintenanceState: MaintenanceState = {enabled: false, message: DEFAULT_MAINTENANCE_MESSAGE, since: null};
+    /**
+     * Timer of the periodic refresh; null while stopped.
+     */
     private timer: NodeJS.Timeout | null = null;
 
     /**

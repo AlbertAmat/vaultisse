@@ -24,8 +24,14 @@ import {Logger} from "../../utils/Logger";
 import {isPublicAddress} from "./AutoBlocker";
 import {SettingsCrypto} from "./SettingsCrypto";
 
+/**
+ * Kinds of webhook endpoint: Slack, Discord, Telegram or any URL (`generic`, signed with a secret).
+ */
 export type WebhookKind = "slack" | "discord" | "telegram" | "generic";
 
+/**
+ * Events a webhook can subscribe to, with the text shown in the console.
+ */
 export const WEBHOOK_EVENTS = [
     {id: "account.created", label: "A new account registered"},
     {id: "account.pending", label: "An account is waiting for approval"},
@@ -40,57 +46,112 @@ export const WEBHOOK_EVENTS = [
     {id: "system.alert", label: "System alert (database, email failures, new version, restart)"},
 ] as const;
 
+/**
+ * Id of one of the {@link WEBHOOK_EVENTS}.
+ */
 export type WebhookEvent = typeof WEBHOOK_EVENTS[number]["id"];
+/**
+ * The event ids as plain strings, for validating submitted lists.
+ */
 const EVENT_IDS: string[] = WEBHOOK_EVENTS.map((e) => e.id);
 
+/**
+ * A message to deliver to a webhook.
+ */
 export interface WebhookMessage {
+    /** Headline of the message. */
     title: string;
+    /** Further lines of text. */
     lines: string[];
     /** Don't send the same message again within `cooldownMs`. */
     dedupeKey?: string;
+    /** Minimum time between two messages with the same `dedupeKey`. */
     cooldownMs?: number;
 }
 
 /** What is kept (encrypted) about where to send. */
 export interface WebhookTarget {
+    /** Webhook URL (Slack, Discord and generic). */
     url?: string;
+    /** Bot token (Telegram). */
     token?: string;
+    /** Chat id or `@channel` the bot writes to (Telegram). */
     chatId?: string;
+    /** Shared secret used to sign the body of generic webhooks (HMAC-SHA256). */
     secret?: string;
 }
 
+/**
+ * A webhook as the console shows it; the target itself is never included.
+ */
 export interface WebhookView {
+    /** Primary key. */
     id: number;
+    /** Name chosen by the admin. */
     name: string;
+    /** Kind of endpoint. */
     kind: WebhookKind;
     /** A hint of where it goes, never the secret itself. */
     targetHint: string;
+    /** Events the webhook is subscribed to. */
     events: string[];
+    /** Whether messages are sent to it. */
     enabled: boolean;
+    /** Outcome of the latest delivery, or null before the first one. */
     lastStatus: "sent" | "failed" | null;
+    /** Error of the latest failed delivery. */
     lastError: string | null;
+    /** When the latest delivery was attempted. */
     lastAt: Date | null;
 }
 
+/**
+ * The record of one delivery attempt.
+ */
 export interface WebhookDelivery {
+    /** Primary key. */
     id: number;
+    /** Event that was sent. */
     event: string;
+    /** Whether the endpoint accepted it. */
     status: "sent" | "failed";
+    /** HTTP status the endpoint answered with, if it answered. */
     httpStatus: number | null;
+    /** Error message when the delivery failed. */
     error: string | null;
+    /** When it was attempted. */
     createdDate: Date;
 }
 
+/**
+ * Data needed to create a webhook.
+ */
 export interface WebhookInput {
+    /** Name chosen by the admin. */
     name: string;
+    /** Kind of endpoint. */
     kind: WebhookKind;
+    /** Events to subscribe to. */
     events: string[];
+    /** Where to send, in the shape that {@link validateTarget} checks for the kind. */
     target: WebhookTarget;
 }
 
+/**
+ * How long, in milliseconds, to wait for an endpoint before the delivery fails.
+ */
 const TIMEOUT_MS = 8000;
+/**
+ * Maximum length of a message in characters; longer text is cut with an ellipsis.
+ */
 const MAX_TEXT = 1800;
 
+/**
+ * Tells whether a URL points at one of the given domains or one of their subdomains.
+ *
+ * @param url Parsed URL.
+ * @param hosts Domain names to compare with.
+ */
 function hostIs(url: URL, ...hosts: string[]): boolean {
     return hosts.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`));
 }
@@ -179,11 +240,21 @@ export function guardedLookup(hostname: string, options: dns.LookupOptions, call
     });
 }
 
+/**
+ * HTTP(S) agents whose connections go through {@link guardedLookup}, so a webhook can never be made
+ * to reach a private address.
+ */
 const SAFE_AGENTS = {httpAgent: new http.Agent({lookup: guardedLookup}), httpsAgent: new https.Agent({lookup: guardedLookup})};
 
 /** Sends the portal's events to webhooks. */
 export class WebhookService {
+    /**
+     * Encrypts and decrypts the stored target (URL, token, secret).
+     */
     private readonly crypto: SettingsCrypto;
+    /**
+     * Time of the last message per dedupe key, to honour cooldowns.
+     */
     private readonly cooldown = new Map<string, number>();
 
     /**
@@ -196,6 +267,13 @@ export class WebhookService {
         this.crypto = new SettingsCrypto(secret);
     }
 
+    /**
+     * Builds the hint shown instead of the target: the chat id and last four characters of a bot
+     * token, or the host of a URL.
+     *
+     * @param kind Kind of webhook.
+     * @param target Decrypted target.
+     */
     private hint(kind: WebhookKind, target: WebhookTarget): string {
         if (kind === "telegram") return `${target.chatId} · bot …${(target.token ?? "").slice(-4)}`;
         try {
@@ -206,6 +284,12 @@ export class WebhookService {
         }
     }
 
+    /**
+     * Turns a database row into the view shown in the console, decrypting the target only to build
+     * the hint.
+     *
+     * @param row Row of `webhooks`.
+     */
     private view(row: any): WebhookView {
         const target: WebhookTarget = JSON.parse(this.crypto.decrypt(row.target));
         return {
@@ -226,6 +310,13 @@ export class WebhookService {
         return result.rows[0] ? this.view(result.rows[0]) : null;
     }
 
+    /**
+     * Checks the event list of a request.
+     *
+     * @param events Submitted value.
+     * @returns The events, without duplicates.
+     * @throws ValidationError When the list is empty or has an unknown event.
+     */
     private cleanEvents(events: unknown): string[] {
         if (!Array.isArray(events) || events.length === 0 || events.some((e) => typeof e !== "string" || !EVENT_IDS.includes(e))) {
             throw new ValidationError("Choose at least one event.");
@@ -327,6 +418,14 @@ export class WebhookService {
         return this.deliver(row, "test", {title: "Test message from the Vaultisse admin portal", lines: ["If you can read this, the webhook works."]});
     }
 
+    /**
+     * Formats a message as text for chat services, appending the console address and cutting long
+     * text.
+     *
+     * @param message Message to format.
+     * @param bold Wraps the title in the service's bold markup.
+     * @param escape Escapes characters that are special for the service.
+     */
     private text(message: WebhookMessage, bold: (s: string) => string, escape: (s: string) => string): string {
         const body = [bold(escape(message.title)), ...message.lines.map(escape)].join("\n");
         const url = appService.getAdminConfig().url;
@@ -334,6 +433,17 @@ export class WebhookService {
         return full.length > MAX_TEXT ? `${full.slice(0, MAX_TEXT - 1)}…` : full;
     }
 
+    /**
+     * Delivers a message to one webhook and records the attempt. Each kind gets its own payload:
+     * chat text for Slack, Discord and Telegram, and a signed JSON body for generic URLs, whose
+     * host must resolve to a public address. Redirects are not followed and bot tokens are masked
+     * in error messages.
+     *
+     * @param row Row of `webhooks`.
+     * @param event Event being delivered.
+     * @param message What to say.
+     * @returns Whether the endpoint accepted it, and the error if not.
+     */
     private async deliver(row: any, event: string, message: WebhookMessage): Promise<{ok: boolean; error: string | null}> {
         let httpStatus: number | null = null;
         let error: string | null = null;

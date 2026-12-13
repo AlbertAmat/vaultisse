@@ -7,15 +7,25 @@ import {Request} from "express";
 import {Pool} from "pg";
 import {AdminAuditRepository} from "../repositories/AdminAuditRepository";
 
+/**
+ * What an audited action was about: the optional record it touched and extra details.
+ */
 export interface AuditTarget {
+    /** Kind of record touched (e.g. `user`, `vault`). */
     entityType?: string;
+    /** Id of the touched record. */
     entityId?: number;
+    /** Readable name of the record (kept in case it is later deleted). */
     entityLabel?: string;
+    /** Extra structured details to store with the entry; never put secrets here. */
     metadata?: Record<string, unknown>;
 }
 
 /** Records admin actions. */
 export class AdminAuditService {
+    /**
+     * Audit trail storage.
+     */
     private readonly repo: AdminAuditRepository;
 
     /**

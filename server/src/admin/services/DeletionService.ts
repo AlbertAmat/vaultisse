@@ -21,20 +21,35 @@ import {DeletionEntity, DeletionRepository, DeletionRow} from "../repositories/D
 import {PlatformRepository} from "../repositories/PlatformRepository";
 import {AdminAuditService} from "./AdminAuditService";
 
+/**
+ * Milliseconds in a day.
+ */
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Reason stored on an account or vault while its deletion waits out the grace period; it locks the
+ * record without removing anything.
+ */
 const PENDING_DELETION = "pending_deletion";
 
 /** Outcome of asking for a deletion. */
 export interface DeletionRequestResult {
+    /** Id of the deletion schedule entry. */
     deletionId: number;
     /** True when it was carried out right away; false when it waits for its grace period. */
     executed: boolean;
+    /** When the deletion runs (now, when it was immediate). */
     executeAfter: Date;
 }
 
 /** Schedules, cancels and carries out deletions. */
 export class DeletionService {
+    /**
+     * Schedule of the deletions.
+     */
     private readonly deletions: DeletionRepository;
+    /**
+     * Account and vault lookups and the lock-out switches.
+     */
     private readonly platform: PlatformRepository;
 
     /**
@@ -83,6 +98,19 @@ export class DeletionService {
         });
     }
 
+    /**
+     * Records a scheduled deletion and locks the account or vault out in one transaction. When it
+     * is immediate (or the grace period is zero) it is carried out straight away.
+     *
+     * @param type Account or vault.
+     * @param entityId Id of the record.
+     * @param label Readable name stored in the entry.
+     * @param adminId Admin who asked.
+     * @param immediate Skip the grace period.
+     * @param lockOut Locks the record inside the transaction.
+     * @returns The schedule id and when it runs.
+     * @throws ConflictError When a deletion is already scheduled for it.
+     */
     private async request(type: DeletionEntity, entityId: number, label: string, adminId: number, immediate: boolean, lockOut: (client: import("pg").PoolClient) => Promise<void>): Promise<DeletionRequestResult> {
         const grace = Math.max(0, this.graceDays());
         const now = !!immediate || grace === 0;
@@ -199,6 +227,13 @@ export class DeletionService {
         return this.deletions.list(openOnly, limit, offset);
     }
 
+    /**
+     * Loads a deletion and checks it is still waiting.
+     *
+     * @param id Deletion id.
+     * @returns The deletion.
+     * @throws NotFoundError When it does not exist or is already cancelled or executed.
+     */
     private async requireOpen(id: number): Promise<DeletionRow> {
         const deletion = await this.deletions.find(id);
         if (!deletion) {

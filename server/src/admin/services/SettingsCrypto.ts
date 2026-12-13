@@ -7,10 +7,17 @@
  */
 import crypto from "crypto";
 
+/**
+ * Marker prepended to encrypted values, so stored text can be told apart from plain values and the
+ * format can change later.
+ */
 const PREFIX = "enc:v1:";
 
 /** Encrypts and decrypts setting values. */
 export class SettingsCrypto {
+    /**
+     * AES key derived from the configured secret.
+     */
     private readonly key: Buffer;
 
     /**

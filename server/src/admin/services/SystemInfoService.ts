@@ -5,8 +5,14 @@
 import os from "os";
 import {Pool} from "pg";
 
+/**
+ * Overall database state: reachable and fine, reachable with warnings, or unreachable.
+ */
 export type DatabaseHealth = "ok" | "warning" | "down";
 
+/**
+ * What the System page shows about the database.
+ */
 export interface DatabaseInfo {
     status: DatabaseHealth;
     /** Why the status isn't "ok". */
@@ -15,14 +21,23 @@ export interface DatabaseInfo {
     connection: {mode: "tcp" | "socket"; host: string | null; port: number | null; name: string | null; user: string | null};
     /** From the database itself: what it reports about where the connection ended up. */
     server: {address: string | null; port: number | null; version: string | null; startedAt: string | null; uptimeSeconds: number | null} | null;
+    /** Round-trip time of a trivial query, in milliseconds. */
     latencyMs: number | null;
+    /** Size of the database on disk, in bytes. */
     sizeBytes: number | null;
+    /** Connections in use against the server limit, and the state of this app's own connection pool. */
     connections: {current: number; max: number; poolTotal: number; poolIdle: number; poolWaiting: number} | null;
+    /** The biggest tables with their size and row count. */
     largestTables: {name: string; bytes: number; rows: number}[];
 }
 
+/**
+ * A database migration that has been applied.
+ */
 export interface MigrationEntry {
+    /** File name of the migration script. */
     filename: string;
+    /** ISO timestamp it was applied. */
     appliedAt: string;
 }
 

@@ -20,16 +20,25 @@ import {ConfigRow} from "./ConfigReport";
 /** Where a setting's current value comes from. */
 export type SettingSource = "database" | "env" | "default";
 
+/**
+ * A setting as the settings page shows it. Secrets are never included: only whether one is set.
+ */
 export interface SettingView {
+    /** Setting key, e.g. `SMTP_HOST`. */
     key: string;
+    /** Short name shown in the form. */
     label: string;
+    /** Help text under the field. */
     description: string;
+    /** How the field is edited and validated: text, number, boolean, select or secret. */
     type: SettingDefinition["type"];
+    /** Allowed values of a `select` setting, otherwise null. */
     options: string[] | null;
     /** Current value; always null for secrets, which are never sent back. */
     value: string | null;
     /** Whether a value is set (the only thing known about a secret). */
     isSet: boolean;
+    /** Where the value in force comes from: the admin portal (database), the environment variable or the built-in default. */
     source: SettingSource;
     /** The value used when nothing else is set. */
     defaultValue: string | null;
@@ -43,10 +52,17 @@ export interface SettingView {
     unreadable: boolean;
 }
 
+/**
+ * A group of related settings shown together on the settings page.
+ */
 export interface SettingGroupView {
+    /** Group id. */
     id: SettingGroupId;
+    /** Heading of the group. */
     label: string;
+    /** What the group controls. */
     description: string;
+    /** The settings in the group. */
     items: SettingView[];
 }
 
@@ -58,8 +74,19 @@ export type EnvValidator = (env: NodeJS.ProcessEnv, touchedKeys: string[]) => vo
 
 /** Reads, merges and persists the portal-managed settings. */
 export class SettingsService {
+    /**
+     * Values saved in the admin portal (secrets already decrypted), keyed by setting key. They win
+     * over environment variables.
+     */
     private overrides_ = new Map<string, string>();
+    /**
+     * Keys whose stored value could not be decrypted, e.g. because the encryption key changed;
+     * shown so the admin can enter them again.
+     */
     private unreadable = new Set<string>();
+    /**
+     * Database access to the stored settings.
+     */
     private readonly repo: SettingsRepository;
 
     /**
@@ -139,6 +166,13 @@ export class SettingsService {
         }));
     }
 
+    /**
+     * Builds the page view of one setting, combining the saved value, the environment variable and
+     * the default.
+     *
+     * @param definition Catalog entry of the setting.
+     * @returns The view, with the secret value withheld.
+     */
     private view(definition: SettingDefinition): SettingView {
         const override = this.enabled ? this.overrides_.get(definition.key) : undefined;
         const envValue = process.env[definition.key];
@@ -253,6 +287,15 @@ export class SettingsService {
         return touched;
     }
 
+    /**
+     * Validates and cleans one submitted value according to the setting's type (length, no line
+     * breaks, whole numbers above the minimum, `true`/`false`, one of the options).
+     *
+     * @param definition Catalog entry of the setting.
+     * @param raw Submitted value.
+     * @returns The trimmed value; an empty string means "clear".
+     * @throws ValidationError When the value does not fit.
+     */
     private static normalise(definition: SettingDefinition, raw: unknown): string {
         if (typeof raw !== "string") {
             throw new ValidationError(`"${definition.label}" must be text.`);

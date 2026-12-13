@@ -11,18 +11,38 @@
 import net from "net";
 import {isPublicAddress} from "./AutoBlocker";
 
+/**
+ * An approximate place for an IP address.
+ */
 export interface GeoPlace {
+    /** Latitude in degrees. */
     lat: number;
+    /** Longitude in degrees. */
     lon: number;
+    /** ISO country code, e.g. `GB`. */
     country: string;
+    /** Region or state code, may be empty. */
     region: string;
+    /** City name, may be empty. */
     city: string;
 }
 
+/**
+ * Signature of the lookup function exported by the `geoip-lite` package.
+ */
 type Lookup = (ip: string) => {country: string; region: string; city: string; ll: [number, number]} | null;
 
+/**
+ * The lookup function once loaded: `undefined` before the first try, `null` when the package is not
+ * installed.
+ */
 let lookupFn: Lookup | null | undefined;
 
+/**
+ * Loads the location database on first use.
+ *
+ * @returns The lookup function, or null when the package is unavailable.
+ */
 function load(): Lookup | null {
     if (lookupFn === undefined) {
         try {

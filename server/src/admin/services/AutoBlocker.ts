@@ -18,6 +18,9 @@ import {Logger} from "../../utils/Logger";
 import {SecurityEventType, SecurityRepository} from "../repositories/SecurityRepository";
 import {findSetting} from "./settingsCatalog";
 
+/**
+ * Security event types that count as a failed sign-in towards the automatic block.
+ */
 const COUNTED: SecurityEventType[] = ["login_failed", "login_locked", "admin_login_failed"];
 /**
  * The login limiters cut an address off after a handful of attempts (5 per 5 minutes), so an attacker who keeps
@@ -25,7 +28,14 @@ const COUNTED: SecurityEventType[] = ["login_failed", "login_locked", "admin_log
  * thing seen from the other side, so they count too - without them a threshold above ~10 could never be reached.
  */
 const LOGIN_LIMITERS = new Set(["login", "2fa", "admin-login"]);
+/**
+ * Maximum number of addresses tracked at once, so an attacker rotating addresses cannot grow the
+ * map without bound.
+ */
 const MAX_TRACKED = 10000;
+/**
+ * An address that signed in successfully this recently (24 hours) is never blocked automatically.
+ */
 const KNOWN_GOOD_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -55,8 +65,18 @@ export function isPublicAddress(ip: string): boolean {
 
 /** Counts failed logins per address and blocks the persistent offenders. */
 export class AutoBlocker {
+    /**
+     * Timestamps of the recent failures of each address, pruned to the counting window.
+     */
     private readonly failures = new Map<string, number[]>();
+    /**
+     * Security event storage, used to see whether an address recently signed in successfully.
+     */
     private readonly security: SecurityRepository;
+    /**
+     * Addresses whose block is being decided right now, so one burst of failures starts only one
+     * decision.
+     */
     private readonly deciding = new Set<string>();
 
     /**
@@ -68,6 +88,12 @@ export class AutoBlocker {
         this.security = new SecurityRepository(pool);
     }
 
+    /**
+     * Reads a positive numeric setting.
+     *
+     * @param key Setting key.
+     * @returns The configured value, or the catalog default when it is missing or invalid.
+     */
     private number(key: string): number {
         const raw = appService.getSettings().get(key);
         const value = Number(raw === undefined || raw === "" ? findSetting(key)?.defaultValue : raw);

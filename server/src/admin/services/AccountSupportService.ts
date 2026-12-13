@@ -16,9 +16,15 @@ const DROPPED_WITH_ACCOUNT = new Set([
 /** Handled one by one in {@link AccountSupportService.merge}. */
 const HANDLED_APART = new Set(["vault_users", "account_tags", "account_notes", "book_reading_status"]);
 
+/**
+ * What a merge of two accounts moved, shown to the admin and stored in the audit trail.
+ */
 export interface MergeResult {
+    /** Vaults the absorbed account owned alone, handed over unchanged to the surviving account. */
     vaultsMoved: number;
+    /** Vaults both accounts belonged to, where the absorbed membership was folded into the surviving one. */
     vaultsCombined: number;
+    /** Rows in other tables whose user reference was switched to the surviving account. */
     rowsReassigned: number;
 }
 

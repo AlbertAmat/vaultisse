@@ -9,12 +9,24 @@ import {Logger} from "../../utils/Logger";
 import {SecurityRepository} from "../repositories/SecurityRepository";
 import {SecurityEventService} from "./SecurityEventService";
 
+/**
+ * How often, in milliseconds, the in-memory list is reloaded from the database.
+ */
 const REFRESH_INTERVAL_MS = 60 * 1000;
 
 /** Cached blocklist plus the middleware enforcing it. */
 export class BlockedIpService {
+    /**
+     * The blocked addresses currently in force (the cache the middleware checks on every request).
+     */
     private blocked = new Set<string>();
+    /**
+     * Timer of the periodic refresh; null while stopped.
+     */
     private timer: NodeJS.Timeout | null = null;
+    /**
+     * Database access to the blocklist.
+     */
     private readonly repo: SecurityRepository;
 
     /**

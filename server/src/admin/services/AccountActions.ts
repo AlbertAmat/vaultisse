@@ -11,18 +11,34 @@ import {PlatformRepository, UserListRow} from "../repositories/PlatformRepositor
 import {AdminAuditService} from "./AdminAuditService";
 import {DeletionService} from "./DeletionService";
 
+/**
+ * Operations that can be applied to one account (singly or in bulk).
+ */
 export type AccountAction = "approve" | "disable" | "enable" | "force-logout" | "delete";
+/**
+ * The same list as a value, used to validate the `action` of a bulk request.
+ */
 export const ACCOUNT_ACTIONS: AccountAction[] = ["approve", "disable", "enable", "force-logout", "delete"];
 
+/**
+ * Outcome of one action on one account, reported per account in bulk requests.
+ */
 export interface ActionResult {
+    /** Id of the account. */
     id: number;
+    /** Public short code of the account, or null if it could not be found. */
     code: string | null;
+    /** Whether the action was carried out. */
     ok: boolean;
+    /** Confirmation text, or the reason it failed (for example "already approved"). */
     message: string;
 }
 
 /** Actions on accounts. */
 export class AccountActions {
+    /**
+     * Cross-tenant account queries used to find and look up the accounts an action applies to.
+     */
     private readonly platform: PlatformRepository;
 
     /**

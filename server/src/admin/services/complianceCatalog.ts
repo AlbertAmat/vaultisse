@@ -10,57 +10,121 @@
  */
 
 export type CheckState = "pass" | "warn" | "fail";
+/**
+ * The result of measuring one control.
+ */
 export interface CheckResult {
+    /** Whether the control passes, passes with a warning, or fails. */
     state: CheckState;
+    /** One sentence telling the admin what was found and, when it is not a pass, what to do. */
     detail: string;
 }
 
 /** Everything the checks may look at, gathered once per request by {@link ComplianceService}. */
 export interface Facts {
+    /** Admin accounts: how many exist, how many are superadmins, how many have no two-factor, how many were never access-reviewed or whose review is older than `reviewDays`. */
     admins: {total: number; superadmins: number; without2fa: number; neverReviewed: number; staleReview: number; reviewDays: number};
+    /** Audit trail: whether it is append-only at database level, and the number of entries and of state-changing entries in the last 30 days. */
     audit: {appendOnly: boolean; entries30d: number; changes30d: number};
+    /** Security monitoring: events in the last 30 days, whether automatic blocking is on, how many addresses are allow-listed and how many are blocked now. */
     security: {events30d: number; autoBlock: boolean; allowedIps: number; blockedNow: number};
+    /** User accounts: how many exist, how many use two-factor and how many accepted the current terms of service. */
     users: {total: number; with2fa: number; tosAccepted: number};
+    /** The configuration that matters for compliance. */
     config: {
+        /** Whether the app is served over HTTPS. */
         https: boolean;
+        /** Whether the admin console is served over HTTPS. */
         adminHttps: boolean;
+        /** Whether a dedicated settings encryption key is set (otherwise the key derives from the JWT secret). */
         encryptionKey: boolean;
+        /** Whether outgoing email is configured. */
         mailConfigured: boolean;
+        /** Days of inactivity after which accounts are deleted, 0 when switched off. */
         inactivityDays: number;
+        /** Grace period in days before a requested deletion is carried out. */
         deletionGraceDays: number;
+        /** Whether admin notifications are switched on. */
         adminAlerts: boolean;
+        /** Whether the database size alert is configured. */
         dbSizeAlert: boolean;
+        /** Whether the update check is switched on. */
         updateCheck: boolean;
+        /** Idle timeout of admin sessions, in hours. */
         sessionHours: number;
+        /** Whether the admin console listens on its own port, separate from the app. */
         separatePort: boolean;
     };
+    /** Version status: whether the latest release is known, whether an update is available, and the installed and latest versions. */
     update: {known: boolean; available: boolean | null; installed: string; latest: string | null};
+    /** Security incidents: all, still open, and personal-data incidents whose 72-hour authority notification is overdue. */
     incidents: {total: number; open: number; overdueNotification: number};
+    /** Active register entries per kind and how many of them are past their review date. */
     register: Record<"policy" | "supplier" | "risk" | "asset", {active: number; overdue: number}>;
+    /** Number of active risks rated high. */
     highRisks: number;
+    /** Data subject requests that are open and the ones past their deadline. */
     dataRequests: {open: number; overdue: number};
     /** Retention: how long personal logs are kept (0 = forever) and how many background jobs failed last time. */
     retention: {activityDays: number; securityDays: number; mailDays: number};
+    /** Number of background jobs whose last run failed. */
     jobsFailing: number;
 }
 
+/**
+ * A control of ISO 27001 Annex A, with its mapping and an optional automatic check.
+ */
 export interface ControlDef {
+    /** Control id, e.g. `A.5.15`. */
     id: string;
+    /** Short name of the control. */
     title: string;
     area: "Organisational" | "People" | "Physical" | "Technological";
     /** What the control asks for, in one sentence. */
     summary: string;
     /** What to do or keep for it when the portal can't measure it (or on top of what it measures). */
     howTo: string;
+    /** Matching GDPR article and SOC 2 criterion, where there is one. */
     refs: {gdpr?: string; soc2?: string};
+    /** Measures the control from the gathered {@link Facts}; controls without a check are answered by hand. */
     check?: (facts: Facts) => CheckResult;
 }
 
+/**
+ * Builds a passing result.
+ *
+ * @param detail What was found.
+ */
 const pass = (detail: string): CheckResult => ({state: "pass", detail});
+/**
+ * Builds a warning result.
+ *
+ * @param detail What was found and what to do.
+ */
 const warn = (detail: string): CheckResult => ({state: "warn", detail});
+/**
+ * Builds a failing result.
+ *
+ * @param detail What was found and what to do.
+ */
 const fail = (detail: string): CheckResult => ({state: "fail", detail});
+/**
+ * Writes a count with its noun, using the singular for 1.
+ *
+ * @param n The number.
+ * @param one Singular noun.
+ * @param many Plural noun, default the singular plus "s".
+ */
 const plural = (n: number, one: string, many: string = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * Creates the check of a control that is answered by the register: warns when nothing is listed,
+ * and flags overdue reviews.
+ *
+ * @param kind Register to look at.
+ * @param noun Plural noun used in the message.
+ * @returns A function taking the gathered facts and returning the result.
+ */
 function register(kind: "policy" | "supplier" | "risk" | "asset", noun: string) {
     return (f: Facts): CheckResult => {
         const r = f.register[kind];
@@ -70,6 +134,10 @@ function register(kind: "policy" | "supplier" | "risk" | "asset", noun: string) 
     };
 }
 
+/**
+ * The controls the compliance page evaluates, grouped by the Annex A areas, each with an automatic
+ * check where the portal can measure it.
+ */
 export const COMPLIANCE_CATALOG: ControlDef[] = [
     // ---- Organisational (A.5) ----
     {

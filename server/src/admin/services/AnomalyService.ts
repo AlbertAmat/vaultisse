@@ -14,10 +14,22 @@ import {Logger} from "../../utils/Logger";
 import {findSetting} from "./settingsCatalog";
 import {locate} from "./GeoLocator";
 
+/**
+ * Milliseconds in a day.
+ */
 const DAY = 24 * 60 * 60 * 1000;
+/**
+ * How far back, in days, sign-in history is searched to decide which countries are "known".
+ */
 const HISTORY_DAYS = 180;
+/**
+ * Maximum number of distinct addresses read per query, to bound memory on large instances.
+ */
 const MAX_ADDRESSES = 20000;
 
+/**
+ * Formatter that turns ISO country codes into English names.
+ */
 const regionNames = new Intl.DisplayNames(["en"], {type: "region"});
 /** @returns The English name of a country code. */
 /**
@@ -74,6 +86,11 @@ export class AnomalyService {
         }
     }
 
+    /**
+     * Reads the sign-ups-per-hour threshold from the settings.
+     *
+     * @returns The configured value, or 20 when it is not a positive number.
+     */
     private signupThreshold(): number {
         const raw = appService.getSettings().get("ADMIN_NOTIFY_ANOMALY_SIGNUPS_PER_HOUR");
         const value = Number(raw === undefined || raw === "" ? findSetting("ADMIN_NOTIFY_ANOMALY_SIGNUPS_PER_HOUR")?.defaultValue : raw);
@@ -86,6 +103,11 @@ export class AnomalyService {
         await this.checkSignups().catch((e) => this.logger.error(`Sign-up anomaly check failed: ${e instanceof Error ? e.message : String(e)}`));
     }
 
+    /**
+     * Alerts when users signed in during the last hour from a country that had no sign-in in the
+     * previous 180 days (skipped on young installs with no history). Each country alerts at most
+     * once every 14 days.
+     */
     private async checkCountries(): Promise<void> {
         const recentSince = new Date(Date.now() - 70 * 60 * 1000);
         const recent = await this.pool.query(
@@ -119,6 +141,10 @@ export class AnomalyService {
         }
     }
 
+    /**
+     * Alerts when the number of accounts created in the last hour reaches the threshold, which can
+     * mean a bot. Repeats at most every three hours.
+     */
     private async checkSignups(): Promise<void> {
         const threshold = this.signupThreshold();
         const count = (await this.pool.query("SELECT COUNT(*)::int AS n FROM users WHERE created_date >= NOW() - INTERVAL '1 hour'")).rows[0].n;

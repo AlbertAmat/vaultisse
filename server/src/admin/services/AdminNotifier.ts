@@ -23,6 +23,10 @@ import {locate} from "./GeoLocator";
 import {findSetting} from "./settingsCatalog";
 import {WebhookEvent} from "./WebhookService";
 
+/**
+ * Kinds of notification the portal can raise; each (but `test`) has its own on/off setting in
+ * {@link NOTIFICATION_SWITCH}.
+ */
 export type NotificationType = "user_pending" | "security" | "database" | "mail_failures" | "deletions" | "updates" | "startup" | "anomaly" | "data_requests" | "jobs" | "test";
 
 /** Setting that switches each event type on or off. */
@@ -45,7 +49,11 @@ const DEFAULT_EVENT: Record<Exclude<NotificationType, "test">, WebhookEvent> = {
     deletions: "deletion.done", updates: "system.alert", startup: "system.alert", anomaly: "anomaly.detected", data_requests: "data_request.due", jobs: "system.alert",
 };
 
+/**
+ * What a notification says and how often it may repeat.
+ */
 export interface NotificationRequest {
+    /** Email subject (prefixed with the product name) and headline of the message. */
     title: string;
     /** Lines of the email body. */
     lines: string[];
@@ -57,18 +65,50 @@ export interface NotificationRequest {
     event?: WebhookEvent;
 }
 
+/**
+ * Milliseconds in an hour, the unit of most cooldowns.
+ */
 const HOUR = 60 * 60 * 1000;
+/**
+ * How often the health checks run (every 5 minutes).
+ */
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
+/**
+ * Number of failed emails within the last hour from which an alert is raised.
+ */
 const MAIL_FAILURE_THRESHOLD = 5;
+/**
+ * Number of failed admin console logins within ten minutes from which an alert is raised.
+ */
 const ADMIN_LOGIN_FAILURE_THRESHOLD = 3;
 
 /** Sends the admin notifications. */
 export class AdminNotifier {
+    /**
+     * History of what was sent, also used to remember cooldowns across restarts.
+     */
     private readonly history: AdminNotificationRepository;
+    /**
+     * Admin accounts, to find who subscribed to notifications.
+     */
     private readonly admins: AdminUserRepository;
+    /**
+     * Security event queries behind the security spike alert.
+     */
     private readonly security: SecurityRepository;
+    /**
+     * Last known list of recipient addresses, kept so alerts still go out when the database is
+     * unreachable.
+     */
     private recipientCache: string[] = [];
+    /**
+     * Alert keys with the time they were last sent; a cooldown that works even while the database
+     * is down.
+     */
     private readonly memoryCooldown = new Map<string, number>();
+    /**
+     * Timers of the periodic checks started by {@link start}.
+     */
     private timers: NodeJS.Timeout[] = [];
 
     /**
@@ -91,6 +131,12 @@ export class AdminNotifier {
         return (raw === undefined || raw === "" ? findSetting(key)?.defaultValue : raw) === "true";
     }
 
+    /**
+     * Reads a numeric setting (portal setting, env var, or catalog default).
+     *
+     * @param key Setting key.
+     * @returns The value, or null when it is not a positive number.
+     */
     private number(key: string): number | null {
         const raw = appService.getSettings().get(key);
         const value = Number(raw === undefined || raw === "" ? findSetting(key)?.defaultValue : raw);
@@ -164,6 +210,13 @@ export class AdminNotifier {
         }
     }
 
+    /**
+     * Builds the plain-text email body: the request's lines followed by a footer pointing at the
+     * admin console.
+     *
+     * @param request What to say.
+     * @returns The body text.
+     */
     private body(request: NotificationRequest): string {
         const config = appService.getAdminConfig();
         return [
@@ -176,6 +229,14 @@ export class AdminNotifier {
         ].join("\n");
     }
 
+    /**
+     * Tells whether an alert with this key was already raised within its cooldown, looking at
+     * memory first and then at the history in the database.
+     *
+     * @param key Alert key (type and dedupe key).
+     * @param cooldownMs Minimum time between two alerts of the same key.
+     * @returns True when the alert should be suppressed.
+     */
     private async inCooldown(key: string, cooldownMs: number): Promise<boolean> {
         const last = this.memoryCooldown.get(key);
         if (last && Date.now() - last < cooldownMs) {
@@ -191,6 +252,18 @@ export class AdminNotifier {
         return false;
     }
 
+    /**
+     * Stores one notification in the history. An alert that was only skipped (email not configured,
+     * nobody subscribed) does not start a cooldown, so the first real alert after fixing the setup
+     * is not swallowed.
+     *
+     * @param type Notification type.
+     * @param subject Email subject.
+     * @param recipients How many admins received it.
+     * @param status Outcome.
+     * @param detail Error or explanation, if any.
+     * @param dedupeKey Alert key for the cooldown, or null.
+     */
     private async record(type: string, subject: string, recipients: number, status: "sent" | "failed" | "skipped", detail: string | null, dedupeKey: string | null): Promise<void> {
         // Only an alert that was really attempted starts its cooldown. One that was skipped (email not set
         // up yet, nobody subscribed) must not swallow the first real alert after that is fixed.
@@ -228,6 +301,12 @@ export class AdminNotifier {
         this.timers = [];
     }
 
+    /**
+     * Sends the one-off "the server started" notice, with the database migrations applied during
+     * this start.
+     *
+     * @param bootTime When this server started.
+     */
     private async announceStartup(bootTime: Date): Promise<void> {
         let migrations: string[] = [];
         try {
@@ -255,6 +334,10 @@ export class AdminNotifier {
         }
     }
 
+    /**
+     * Alerts when the database is unreachable (hourly reminder) or reports warnings (every six
+     * hours).
+     */
     private async checkDatabase(): Promise<void> {
         if (!this.isOn("database")) {
             return;
@@ -272,6 +355,10 @@ export class AdminNotifier {
         });
     }
 
+    /**
+     * Alerts on spikes of failed logins, lockouts and rate-limited requests in the last ten
+     * minutes, and on repeated failures to sign in to the admin console.
+     */
     private async checkSecurity(): Promise<void> {
         if (!this.isOn("security")) {
             return;
@@ -279,6 +366,11 @@ export class AdminNotifier {
         await appService.getSecurityEvents().flush();
         const since = new Date(Date.now() - 10 * 60 * 1000);
         const counts = await this.security.countByType(since);
+        /**
+         * Adds up the security events of the given types.
+         *
+         * @param types Event types to count.
+         */
         const total = (...types: string[]) => counts.filter((c) => types.includes(c.type)).reduce((sum, c) => sum + c.total, 0);
         const threshold = this.number("ADMIN_NOTIFY_SECURITY_THRESHOLD") ?? 50;
         const spike = total("login_failed", "login_locked", "rate_limited");
@@ -308,6 +400,9 @@ export class AdminNotifier {
         }
     }
 
+    /**
+     * Alerts when many emails were refused by the mail server in the last hour.
+     */
     private async checkMail(): Promise<void> {
         if (!this.isOn("mail_failures")) {
             return;
@@ -327,6 +422,9 @@ export class AdminNotifier {
         }
     }
 
+    /**
+     * Alerts when a newer release exists (at most once a month per version).
+     */
     private async checkUpdates(): Promise<void> {
         if (!this.isOn("updates")) {
             return;

@@ -25,11 +25,26 @@ import {
     hashBackupCode,
 } from "../repositories/AdminUserRepository";
 
+/**
+ * JWT audience of full session tokens, so a pending token can never be used as a session.
+ */
 const SESSION_AUDIENCE = "vaultisse-admin";
+/**
+ * JWT audience of the short-lived tokens issued between the password step and the second step.
+ */
 const PENDING_AUDIENCE = "vaultisse-admin-pending";
+/**
+ * JWT issuer claim set on, and required of, every admin token.
+ */
 const ISSUER = "vaultisse.com";
 
+/**
+ * Consecutive failed attempts after which an admin account is locked.
+ */
 const MAX_FAILED_ATTEMPTS = 5;
+/**
+ * How long a lockout lasts, in milliseconds (15 minutes).
+ */
 const LOCKOUT_MS = 15 * 60 * 1000;
 /** A session unused for this long ends. */
 export const SESSION_IDLE_MS = 30 * 60 * 1000;
@@ -37,10 +52,14 @@ export const SESSION_IDLE_MS = 30 * 60 * 1000;
 export const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
 /** How long a fresh password+code verification unlocks dangerous actions. */
 export const REAUTH_MS = 5 * 60 * 1000;
+/**
+ * Number of one-time backup codes generated when two-factor is set up.
+ */
 const BACKUP_CODE_COUNT = 10;
 
 /** Result of the password step. */
 export interface PasswordStepResult {
+    /** Short-lived token proving the password was right; presented again for the second step. */
     pendingToken: string;
     /** What the second step is: enter a code, or set two-factor up first. */
     next: "totp" | "enroll";
@@ -48,12 +67,15 @@ export interface PasswordStepResult {
 
 /** Result of completing a login. */
 export interface SessionResult {
+    /** Signed session token to set as the session cookie. */
     token: string;
+    /** The admin who signed in. */
     admin: AdminUserRow;
 }
 
 /** A session resolved from a token. */
 export interface ResolvedSession {
+    /** The admin the token belongs to, with the session and role information the routes need. */
     admin: AdminContext;
     /** A fresh token to set when the presented one was close to expiring. */
     refreshedToken: string | null;
@@ -74,8 +96,19 @@ export function validateAdminPassword(password: string): void {
 
 /** Login, sessions and account management for admins. */
 export class AdminAuthService {
+    /**
+     * Persistence of admins and their sessions.
+     */
     private readonly repo: AdminUserRepository;
+    /**
+     * Secret used to sign and verify the admin JWTs (derived from the server's JWT secret).
+     */
     private readonly signingKey: string;
+    /**
+     * Hash of a random password, computed once and compared against when the email is unknown, so a
+     * login for an unknown account takes as long as one for a real account (prevents user
+     * enumeration by timing).
+     */
     private dummyHash: Promise<string> | null = null;
 
     /**
@@ -199,6 +232,10 @@ export class AdminAuthService {
         throw new UnauthorizedError("That code is not valid.");
     }
 
+    /**
+     * Source of the password lifetime and warning window; defaults to "passwords never expire"
+     * until {@link setPasswordPolicy} is called.
+     */
     private policy: () => {maxAgeDays: number; warnDays: number} = () => ({maxAgeDays: 0, warnDays: 0});
 
     /** @param policy Where the password lifetime comes from (the portal wires in the settings; without it passwords never expire). */
@@ -226,6 +263,9 @@ export class AdminAuthService {
         return {expiresAt, daysLeft, expired: expiresAt.getTime() <= now, warning: daysLeft <= warnDays};
     }
 
+    /**
+     * Callback notified after each successful sign-in; set with {@link setSignInObserver}.
+     */
     private signInObserver?: (admin: {id: number; email: string}, ip: string | undefined, startedAt: Date) => void;
 
     /** @param observer Called (without waiting) after every successful admin sign-in. */
@@ -233,6 +273,15 @@ export class AdminAuthService {
         this.signInObserver = observer;
     }
 
+    /**
+     * Creates the server-side session row, records the login time and returns a signed token for
+     * it.
+     *
+     * @param admin The admin who authenticated.
+     * @param userAgent Browser user agent, stored to recognise the session.
+     * @param ip Client address, stored with the session.
+     * @returns The session token and the admin.
+     */
     private async openSession(admin: AdminLoginRow, userAgent: string | undefined, ip: string | undefined): Promise<SessionResult> {
         const startedAt = new Date(Date.now() - 1000);
         const {sessionKey} = await this.repo.createSession(admin.id, userAgent, ip);
@@ -241,6 +290,13 @@ export class AdminAuthService {
         return {token: this.createSessionToken(admin.id, admin.tokenVersion, sessionKey), admin};
     }
 
+    /**
+     * Loads an admin for a step of the login flow and refuses disabled or unknown ones.
+     *
+     * @param adminId Admin id from the pending token.
+     * @returns The admin with credentials.
+     * @throws UnauthorizedError When the admin is missing or disabled.
+     */
     private async requireLoginable(adminId: number): Promise<AdminLoginRow> {
         const admin = await this.repo.findLoginById(adminId);
         if (!admin || admin.disabled) {
@@ -350,6 +406,12 @@ export class AdminAuthService {
         return this.createSessionToken(admin.id, tokenVersion, sessionKey);
     }
 
+    /**
+     * Reads the random key that identifies a session inside its token.
+     *
+     * @param sessionId Session row id.
+     * @returns The key, or an empty string when the session no longer exists.
+     */
     private async sessionKeyOf(sessionId: number): Promise<string> {
         const result = await this.pool.query("SELECT session_key FROM admin_sessions WHERE id = $1", [sessionId]);
         return result.rows[0]?.session_key ?? "";
@@ -519,6 +581,15 @@ export class AdminAuthService {
         return this.repo.purgeSessions(new Date(Date.now() - 2 * SESSION_MAX_MS));
     }
 
+    /**
+     * Signs a full session token.
+     *
+     * @param adminId Admin id.
+     * @param tokenVersion The admin's current token version; a later change of it invalidates the
+     *   token.
+     * @param sessionKey Key of the session row, so revoking the session invalidates the token.
+     * @returns The JWT.
+     */
     private createSessionToken(adminId: number, tokenVersion: number, sessionKey: string): string {
         return jwt.sign({admin_id: adminId, token_version: tokenVersion, sid: sessionKey}, this.signingKey, {
             expiresIn: Math.floor(this.sessionMs / 1000),
@@ -527,10 +598,22 @@ export class AdminAuthService {
         });
     }
 
+    /**
+     * Signs the short-lived token (5 minutes) that links the password step to the second step.
+     *
+     * @param adminId Admin id.
+     * @param stage The step that must follow.
+     * @returns The JWT.
+     */
     private createPendingToken(adminId: number, stage: "totp" | "enroll"): string {
         return jwt.sign({admin_id: adminId, stage}, this.signingKey, {expiresIn: 5 * 60, audience: PENDING_AUDIENCE, issuer: ISSUER});
     }
 
+    /**
+     * Lazily creates the hash used for timing-safe comparisons against unknown accounts.
+     *
+     * @returns A bcrypt hash of a random value.
+     */
     private getDummyHash(): Promise<string> {
         this.dummyHash ??= bcrypt.hash(crypto.randomBytes(16).toString("hex"), 12);
         return this.dummyHash;

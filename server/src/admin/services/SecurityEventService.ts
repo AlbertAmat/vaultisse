@@ -12,26 +12,54 @@ import {Logger} from "../../utils/Logger";
 import {logEvent} from "../../utils/EventLog";
 import {SecurityEventType, SecurityRepository} from "../repositories/SecurityRepository";
 
+/**
+ * A security event waiting in memory to be written, counted per minute.
+ */
 interface Pending {
+    /** Kind of event. */
     type: SecurityEventType;
+    /** Client address. */
     ip: string;
+    /** Start of the minute the events fall in. */
     bucket: Date;
+    /** How many identical events happened in that minute. */
     count: number;
+    /** User agent of the latest event. */
     userAgent: string | null;
+    /** Request path of the latest event. */
     path: string | null;
+    /** Extra context, e.g. which limiter was hit. */
     detail: string | null;
 }
 
+/**
+ * How often, in milliseconds, the buffer is written to the database (15 seconds).
+ */
 const FLUSH_INTERVAL_MS = 15 * 1000;
 /** Upper bound on distinct pending rows, so a spoofed-address flood can't grow memory without limit. */
 const MAX_PENDING = 5000;
+/**
+ * How long events are kept, in days, before the periodic purge removes them.
+ */
 const RETENTION_DAYS = 30;
 
 /** Buffers and persists security events. */
 export class SecurityEventService {
+    /**
+     * Events not yet written, keyed by type, address and minute so a flood becomes one counted row.
+     */
     private pending = new Map<string, Pending>();
+    /**
+     * Called for every recorded event; the automatic blocker listens here.
+     */
     private observer: ((type: SecurityEventType, ip: string | undefined, detail?: string) => void) | null = null;
+    /**
+     * Timer of the periodic flush; null while stopped.
+     */
     private timer: NodeJS.Timeout | null = null;
+    /**
+     * Where events are written.
+     */
     private readonly repo: SecurityRepository;
 
     /**

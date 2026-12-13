@@ -19,32 +19,69 @@ import {PlatformRepository} from "../repositories/PlatformRepository";
 import {DeletionService} from "./DeletionService";
 import {buildZip} from "./ZipWriter";
 
+/**
+ * Kind of data subject request: `access` (the person wants a copy of their data) or `erasure` (they
+ * want it deleted).
+ */
 export type RequestKind = "access" | "erasure";
+/**
+ * Progress of a request: `open` (received), `processing`, `completed` or `rejected`.
+ */
 export type RequestStatus = "open" | "processing" | "completed" | "rejected";
 
+/**
+ * A data subject request (GDPR) with its legal deadline.
+ */
 export interface DataRequest {
+    /** Primary key of the request. */
     id: number;
+    /** Whether it asks for access or erasure. */
     kind: RequestKind;
+    /** Account the request concerns, or null when the person has no account (or it was deleted). */
     userId: number | null;
+    /** Public short code of that account. */
     userCode: string | null;
+    /** Name of the person making the request. */
     subjectName: string | null;
+    /** Email address of the person, used to answer them. */
     subjectEmail: string;
+    /** When the request was received (starts the legal deadline). */
     receivedAt: Date;
+    /** Deadline to answer; one month after receipt unless extended. */
     dueAt: Date;
+    /** When the deadline was extended, if it was. */
     extendedAt: Date | null;
+    /** Why the deadline was extended. */
     extensionReason: string | null;
+    /** Current progress. */
     status: RequestStatus;
+    /** When the request was completed or rejected. */
     completedAt: Date | null;
+    /** Outcome text recorded when the request was closed. */
     resolution: string | null;
+    /** Internal notes of the admins. */
     notes: string | null;
+    /** When a deletion linked to an erasure request will run. */
     deletionScheduledFor: Date | null;
+    /** Days until the deadline for open requests (negative once overdue), null for closed ones. */
     daysLeft: number | null;
+    /** Whether the deadline has passed while the request is still open. */
     overdue: boolean;
 }
 
+/**
+ * Milliseconds in a day.
+ */
 const DAY = 24 * 60 * 60 * 1000;
+/**
+ * How many days before the deadline the reminder emails start.
+ */
 const WARN_DAYS = 5;
 
+/**
+ * SELECT list shared by the queries; aliases the columns to the camelCase fields of {@link
+ * DataRequest}.
+ */
 const SELECT = `SELECT r.id, r.kind, r.user_id AS "userId", u.code AS "userCode", r.subject_name AS "subjectName", r.subject_email AS "subjectEmail",
         r.received_at AS "receivedAt", r.due_at AS "dueAt", r.extended_at AS "extendedAt", r.extension_reason AS "extensionReason",
         r.status, r.completed_at AS "completedAt", r.resolution, r.notes,
@@ -61,7 +98,13 @@ function addMonths(date: Date, months: number): Date {
 
 /** Tracks and answers data requests. */
 export class DataRequestService {
+    /**
+     * Account lookups used to link a request to an account.
+     */
     private readonly platform: PlatformRepository;
+    /**
+     * Admin notes and tags of accounts, included in the exported data.
+     */
     private readonly notes: AccountNotesRepository;
 
     /**
@@ -73,6 +116,12 @@ export class DataRequestService {
         this.notes = new AccountNotesRepository(pool);
     }
 
+    /**
+     * Adds the computed fields to a database row.
+     *
+     * @param row Row selected with {@link SELECT}.
+     * @returns The request with `daysLeft` and `overdue` filled in.
+     */
     private decorate(row: any): DataRequest {
         const open = row.status === "open" || row.status === "processing";
         const daysLeft = open ? Math.ceil((new Date(row.dueAt).getTime() - Date.now()) / DAY) : null;
@@ -153,6 +202,14 @@ export class DataRequestService {
         return created;
     }
 
+    /**
+     * Loads a request and checks it can still be changed.
+     *
+     * @param id Request id.
+     * @returns The request.
+     * @throws NotFoundError When it does not exist.
+     * @throws ConflictError When it is already completed or rejected.
+     */
     private async requireActive(id: number): Promise<DataRequest> {
         const request = await this.find(id);
         if (!request) throw new NotFoundError("Request not found.");
@@ -233,6 +290,12 @@ export class DataRequestService {
                FROM users WHERE id = $1`, [userId])).rows[0];
         if (!account) throw new NotFoundError("Account not found.");
         const image = (await this.pool.query("SELECT image FROM users WHERE id = $1", [userId])).rows[0]?.image as Buffer | null;
+        /**
+         * Runs a query and returns only its rows.
+         *
+         * @param sql SQL text.
+         * @param params Query parameters.
+         */
         const query = async (sql: string, params: unknown[]) => (await this.pool.query(sql, params)).rows;
         const [sessions, activity, tos, security, emails, requests] = await Promise.all([
             query(`SELECT ip_address AS "ipAddress", user_agent AS "userAgent", created_date AS "createdDate", last_seen_date AS "lastSeenDate", revoked_date AS "revokedDate"
@@ -247,6 +310,11 @@ export class DataRequestService {
         const memberships = await this.platform.userMemberships(userId);
         const accountNotes = await this.notes.notes(userId);
         const tags = await this.notes.tags(userId);
+        /**
+         * Serialises a value as indented JSON bytes, one file of the export ZIP.
+         *
+         * @param value Anything JSON-serialisable.
+         */
         const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
         const now = new Date();
         const readme = [

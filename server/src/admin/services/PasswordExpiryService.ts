@@ -12,6 +12,9 @@ import {AdminAuthService} from "./AdminAuthService";
 
 /** Sends the password-expiry reminders. */
 export class PasswordExpiryService {
+    /**
+     * Admin accounts and their password ages.
+     */
     private readonly repo: AdminUserRepository;
 
     /**

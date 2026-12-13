@@ -8,21 +8,45 @@ import {Pool} from "pg";
 import {ConflictError, NotFoundError, ValidationError} from "../../errors/DomainError";
 import {withTransaction} from "../../repositories/withTransaction";
 
+/**
+ * What happens to the vault's previous admins when another member takes over: `keep` them as
+ * admins, `demote` them to members or `remove` them from the vault.
+ */
 export type PreviousAdmins = "keep" | "demote" | "remove";
 
+/**
+ * The kinds of content an admin can clear from a vault.
+ */
 export const CLEAR_SCOPES = ["books", "history", "customers", "groups", "authors", "categories", "locations", "card"] as const;
+/**
+ * One of the {@link CLEAR_SCOPES}.
+ */
 export type ClearScope = typeof CLEAR_SCOPES[number];
 
+/**
+ * How many items of each kind a vault holds; shown before clearing so the admin knows what is at
+ * stake.
+ */
 export interface ClearCounts {
+    /** Books of the catalog. */
     books: number;
+    /** Physical copies (stocks). */
     copies: number;
+    /** Attached ebook files. */
     files: number;
+    /** Loan history entries. */
     history: number;
+    /** Customers (borrowers). */
     customers: number;
+    /** Customer groups. */
     groups: number;
+    /** Authors. */
     authors: number;
+    /** Categories. */
     categories: number;
+    /** Locations. */
     locations: number;
+    /** Customer card settings (design and background), 0 or 1. */
     card: number;
 }
 
@@ -34,6 +58,13 @@ export class VaultSupportService {
     public constructor(private readonly pool: Pool) {
     }
 
+    /**
+     * Loads a vault or fails.
+     *
+     * @param vaultId Vault id.
+     * @returns The vault's id and name.
+     * @throws NotFoundError When it does not exist.
+     */
     private async requireVault(vaultId: number): Promise<{id: number; name: string}> {
         const vault = (await this.pool.query("SELECT id, name FROM vault WHERE id = $1", [vaultId])).rows[0];
         if (!vault) {
@@ -88,6 +119,11 @@ export class VaultSupportService {
      */
     public async counts(vaultId: number): Promise<{vault: {id: number; name: string}; counts: ClearCounts}> {
         const vault = await this.requireVault(vaultId);
+        /**
+         * Runs a counting query with the vault id as `$1`.
+         *
+         * @param sql Query returning one column `n`.
+         */
         const one = async (sql: string) => Number((await this.pool.query(sql, [vaultId])).rows[0].n);
         return {
             vault,

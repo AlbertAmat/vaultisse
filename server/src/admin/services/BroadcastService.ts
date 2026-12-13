@@ -14,8 +14,14 @@ import {ConflictError, NotFoundError, ValidationError} from "../../errors/Domain
 import {Logger} from "../../utils/Logger";
 import {maskEmail} from "./ConfigResetService";
 
+/**
+ * Groups of users a broadcast can be addressed to.
+ */
 export type Audience = "all" | "vault_admins" | "active_30" | "no_two_factor";
 
+/**
+ * The audiences with the label and description shown in the admin console.
+ */
 export const AUDIENCES: {value: Audience; label: string; description: string}[] = [
     {value: "all", label: "Everyone", description: "Every enabled account with a verified email."},
     {value: "vault_admins", label: "Vault admins", description: "People who administer at least one vault."},
@@ -23,6 +29,9 @@ export const AUDIENCES: {value: Audience; label: string; description: string}[] 
     {value: "no_two_factor", label: "Without two-factor", description: "Accounts that haven't set up two-factor authentication."},
 ];
 
+/**
+ * SQL condition (over `users` aliased `u`) selecting the members of each {@link Audience}.
+ */
 const AUDIENCE_SQL: Record<Audience, string> = {
     all: "TRUE",
     vault_admins: "EXISTS (SELECT 1 FROM vault_users vu WHERE vu.user_id = u.id AND vu.role = 1 AND vu.status = 1)",
@@ -30,33 +39,62 @@ const AUDIENCE_SQL: Record<Audience, string> = {
     no_two_factor: "u.totp_enabled = FALSE",
 };
 
+/**
+ * A person a broadcast email goes to.
+ */
 export interface Recipient {
+    /** Account id. */
     id: number;
+    /** Name inserted wherever the message says `{name}`. */
     name: string;
+    /** Email address the message is sent to. */
     email: string;
 }
 
+/**
+ * A sent (or sending) broadcast as stored in the database.
+ */
 export interface BroadcastRow {
+    /** Primary key of the broadcast. */
     id: number;
+    /** Subject line of the message. */
     subject: string;
+    /** Message text, with `{name}` placeholders. */
     body: string;
+    /** Audience the message was addressed to. */
     audience: string;
+    /** How many people it was addressed to when it started. */
     recipients: number;
+    /** How many emails were accepted by the mail server so far. */
     sent: number;
+    /** How many emails the mail server refused. */
     failed: number;
+    /** Progress: `sending`, `done`, `cancelled` by an admin, or `interrupted` by a server restart. */
     status: "sending" | "done" | "cancelled" | "interrupted";
+    /** Email of the admin who sent it. */
     createdBy: string | null;
+    /** When the broadcast was started. */
     createdDate: Date;
+    /** When it ended, or null while still sending. */
     finishedAt: Date | null;
 }
 
+/**
+ * Maximum subject length, in characters.
+ */
 const MAX_SUBJECT = 200;
+/**
+ * Maximum body length, in characters.
+ */
 const MAX_BODY = 10000;
 /** Pause between two emails. */
 const PACE_MS = 120;
 
 /** Composes, previews and sends broadcasts. */
 export class BroadcastService {
+    /**
+     * Ids of broadcasts an admin asked to stop; the sending loop checks the set between two emails.
+     */
     private readonly cancelled = new Set<number>();
     /** Overridable pause between emails (tests set it to 0). */
     public paceMs = PACE_MS;
@@ -110,6 +148,11 @@ export class BroadcastService {
      * @returns The email exactly as that person receives it.
      */
     public static render(subject: string, body: string, name: string): {subject: string; text: string} {
+        /**
+         * Replaces the `{name}` placeholder with the recipient's name.
+         *
+         * @param text Subject or body with placeholders.
+         */
         const fill = (text: string) => text.replace(/\{name\}/g, name);
         const site = (process.env.FRONT_END_URL ?? "").replace(/\/+$/, "");
         return {
@@ -186,6 +229,16 @@ export class BroadcastService {
         return (await this.find(id))!;
     }
 
+    /**
+     * Sends the emails one by one in the background, pausing between two to be gentle with the mail
+     * server, saving progress every five emails and stopping when the broadcast is cancelled. At
+     * the end the final counts and status are stored.
+     *
+     * @param id Broadcast id.
+     * @param recipients People to send to.
+     * @param subject Subject template.
+     * @param body Body template.
+     */
     private async run(id: number, recipients: Recipient[], subject: string, body: string): Promise<void> {
         const mail = appService.getMailService();
         let sent = 0;
@@ -261,6 +314,9 @@ export class BroadcastService {
         return {rows: rows.rows, total: total.rows[0].total};
     }
 
+    /**
+     * SELECT shared by the broadcast queries, joining the sending admin's email.
+     */
     private static readonly SELECT = `SELECT b.id, b.subject, b.body, b.audience, b.recipients, b.sent, b.failed, b.status,
                                              a.email AS "createdBy", b.created_date AS "createdDate", b.finished_at AS "finishedAt"
                                         FROM broadcasts b LEFT JOIN admin_users a ON a.id = b.created_by`;

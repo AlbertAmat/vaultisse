@@ -6,18 +6,29 @@
  */
 
 export interface ConfigRow {
+    /** Setting key, e.g. `SMTP_HOST`. */
     key: string;
     /** Display value of the env var, or null when it isn't set. Secrets show as "(set)". */
     envValue: string | null;
     /** Display value saved in the portal, or null when nothing is saved. */
     panelValue: string | null;
+    /** Which source wins for this setting: the admin portal, the environment variable, or the built-in default. */
     applied: "panel" | "env" | "default";
     /** Both are set and differ, so the env var is being ignored. */
     conflict: boolean;
 }
 
+/**
+ * Longest value printed in a table cell; longer values are cut with an ellipsis.
+ */
 const WIDTH_LIMIT = 34;
 
+/**
+ * Formats one cell of the table.
+ *
+ * @param value The value, or null when the source does not set it.
+ * @returns `-` for null, `(empty)` for an empty string, otherwise the value, shortened if needed.
+ */
 function cell(value: string | null): string {
     if (value === null) {
         return "-";

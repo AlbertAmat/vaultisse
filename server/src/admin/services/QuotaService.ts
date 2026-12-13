@@ -15,8 +15,11 @@ import {PlanRepository, PlanRow} from "../repositories/PlanRepository";
 
 /** What a vault currently uses. */
 export interface VaultUsage {
+    /** Number of books in the vault. */
     books: number;
+    /** Number of active members. */
     members: number;
+    /** Bytes stored (ebook files, covers, customer photos, card background). */
     storageBytes: number;
 }
 

@@ -4,8 +4,13 @@
  */
 import axios from "axios";
 
+/**
+ * Outcome of testing an API key against its provider.
+ */
 export interface ApiKeyTestResult {
+    /** Whether the provider accepted the key. */
     ok: boolean;
+    /** What happened, in words an admin can act on. */
     message: string;
 }
 
@@ -13,6 +18,9 @@ export interface ApiKeyTestResult {
 const SAMPLE_ISBN = "9780547928227";
 /** Smaller than this, LibraryThing's answer is its "no cover" placeholder (same threshold the app uses). */
 const PLACEHOLDER_MAX_BYTES = 1500;
+/**
+ * How long to wait for the provider, in milliseconds.
+ */
 const TIMEOUT_MS = 8000;
 
 /** Provider checks for the keys that can be tested. */
@@ -46,6 +54,11 @@ export class ApiKeyTester {
         }
     }
 
+    /**
+     * Checks a Google Books key by looking up a sample ISBN.
+     *
+     * @param value The key to test.
+     */
     private static async google(value: string): Promise<ApiKeyTestResult> {
         const res = await axios.get("https://www.googleapis.com/books/v1/volumes", {
             params: {q: `isbn:${SAMPLE_ISBN}`, maxResults: 1, key: value},
@@ -65,6 +78,12 @@ export class ApiKeyTester {
         return {ok: false, message: `Google Books answered with an error: ${reason}`};
     }
 
+    /**
+     * Checks a LibraryThing developer key by asking for a sample cover; a tiny image means the
+     * placeholder, i.e. a rejected key.
+     *
+     * @param value The key to test.
+     */
     private static async libraryThing(value: string): Promise<ApiKeyTestResult> {
         const res = await axios.get(`https://covers.librarything.com/devkey/${encodeURIComponent(value)}/large/isbn/${SAMPLE_ISBN}`, {
             responseType: "arraybuffer",

@@ -7,12 +7,19 @@
  */
 export type SettingType = "string" | "number" | "boolean" | "secret" | "select";
 
+/**
+ * Description of one setting that can be edited in the admin portal.
+ */
 export interface SettingDefinition {
     /** Env var name this setting overrides. */
     key: string;
+    /** Group the setting is listed under. */
     group: SettingGroupId;
+    /** Short name shown in the form. */
     label: string;
+    /** Help text under the field. */
     description: string;
+    /** How the field is edited and validated. */
     type: SettingType;
     /** Allowed values for `select`. */
     options?: string[];
@@ -24,8 +31,14 @@ export interface SettingDefinition {
     testable?: boolean;
 }
 
+/**
+ * Ids of the groups the settings page is divided into.
+ */
 export type SettingGroupId = "security" | "notifications" | "email" | "registration" | "sso" | "metadata" | "limits" | "inactivity" | "retention" | "logging" | "admin";
 
+/**
+ * The groups with the heading and explanation shown on the settings page, in display order.
+ */
 export const SETTING_GROUPS: {id: SettingGroupId; label: string; description: string}[] = [
     {id: "email", label: "Email (SMTP)", description: "Outgoing mail for verification links and notifications. Leave host and from empty to run without email."},
     {id: "registration", label: "Registration", description: "Who can create an account on this installation."},
@@ -40,6 +53,10 @@ export const SETTING_GROUPS: {id: SettingGroupId; label: string; description: st
     {id: "admin", label: "Admin portal", description: "Behaviour of the portal itself."},
 ];
 
+/**
+ * Every setting the admin portal can change; each one overrides the environment variable of the
+ * same name.
+ */
 export const SETTINGS_CATALOG: SettingDefinition[] = [
     {key: "SMTP_HOST", group: "email", label: "SMTP host", description: "Mail server, e.g. smtp.example.com.", type: "string"},
     {key: "SMTP_PORT", group: "email", label: "SMTP port", description: "Usually 587 (STARTTLS) or 465 (TLS).", type: "number", defaultValue: "587", min: 1},
@@ -107,6 +124,9 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
     {key: "ADMIN_DELETION_GRACE_DAYS", group: "admin", label: "Deletion grace period (days)", description: "Deleting an account or vault from the portal locks it out first and only deletes it after this many days, so it can be cancelled. 0 = delete immediately.", type: "number", defaultValue: "7", min: 0},
 ];
 
+/**
+ * Catalog entries by key, for fast lookups.
+ */
 const BY_KEY = new Map(SETTINGS_CATALOG.map((definition) => [definition.key, definition]));
 
 /**
