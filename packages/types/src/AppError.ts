@@ -6,6 +6,7 @@
  * if (AppErrorsList.includes(status)) { showNotFoundState(); }
  */
 export enum AppError {
+    /** The requested book does not exist (HTTP 404). */
     BOOK_NOT_FOUND = 404
 }
 

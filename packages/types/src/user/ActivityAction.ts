@@ -8,8 +8,12 @@
  * if (entry.action === ActivityAction.LOGIN_FAILED) { ... }
  */
 export enum ActivityAction {
+    /** A successful sign-in. */
     LOGIN = "login",
+    /** A sign-in attempt that was rejected. */
     LOGIN_FAILED = "login_failed",
+    /** The user signed out. */
     LOGOUT = "logout",
+    /** The user changed their password. */
     PASSWORD_CHANGED = "password_changed",
 }

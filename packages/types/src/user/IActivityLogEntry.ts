@@ -20,6 +20,7 @@ export default interface IActivityLogEntry {
      * compared/sorted, so the string form is fine as-is.
      */
     id: string;
+    /** What happened (login, logout, ...). */
     action: ActivityAction;
     /** Free-form context for `action` - e.g. `{ip}`, or `{attemptedUsername}` for a login_failed with no matching account. */
     metadata: Record<string, unknown> | null;

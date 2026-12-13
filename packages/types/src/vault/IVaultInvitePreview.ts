@@ -4,7 +4,10 @@
  * VaultJoinView.vue).
  */
 export default interface IVaultInvitePreview {
+    /** Vault id. */
     id: number;
+    /** Vault name shown on the join page. */
     name: string;
+    /** Vault description, or null. */
     description: string | null;
 }
