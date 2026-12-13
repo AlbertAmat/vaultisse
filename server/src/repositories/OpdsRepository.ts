@@ -2,23 +2,37 @@ import {Pool, PoolClient} from "pg";
 
 /** One ebook file attached to a book, as listed in an OPDS entry (no bytes). */
 export interface OpdsFile {
+    /** Primary key of the file. */
     id: number;
+    /** Ebook format. */
     file_type: "epub" | "pdf" | "mobi";
+    /** Original file name. */
     file_name: string;
+    /** Size in bytes. */
     file_size: number;
 }
 
 /** One book in an OPDS acquisition feed. */
 export interface OpdsBook {
+    /** Book id. */
     id: number;
+    /** Title. */
     name: string;
+    /** Description or synopsis. */
     description: string | null;
+    /** ISBN, if recorded. */
     isbn: string | null;
+    /** Cover image (URL or data URI). */
     image_url: string | null;
+    /** Publisher. */
     publisher: string | null;
+    /** Language code. */
     language_code: string | null;
+    /** When the book was last changed; becomes the entry's `updated` date. */
     date_updated: Date;
+    /** Author names. */
     authors: string[];
+    /** Ebook files that can be downloaded. */
     files: OpdsFile[];
 }
 

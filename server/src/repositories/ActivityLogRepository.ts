@@ -9,6 +9,10 @@ import {Pool, PoolClient} from "pg";
 import {ActivityAction} from "@vaultisse/types/user/ActivityAction";
 import {logEvent, logsFailedUsernames} from "../utils/EventLog";
 
+/**
+ * Human readable sentence logged for the actions that have no entity of their own (sign-in, failed
+ * sign-in, sign-out, password change).
+ */
 const DESCRIPTION: Record<string, string> = {
     [ActivityAction.LOGIN]: "User signed in",
     [ActivityAction.LOGIN_FAILED]: "User sign-in failed",
@@ -16,9 +20,15 @@ const DESCRIPTION: Record<string, string> = {
     [ActivityAction.PASSWORD_CHANGED]: "User changed their password",
 };
 
+/**
+ * Optional details of a recorded activity.
+ */
 export interface RecordActivityOptions {
+    /** Kind of record the action touched (e.g. `book`). */
     entityType?: string | null;
+    /** Id of that record. */
     entityId?: number | null;
+    /** Extra non-secret context stored with the entry. */
     metadata?: Record<string, unknown>;
 }
 

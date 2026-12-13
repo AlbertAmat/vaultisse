@@ -17,6 +17,10 @@ import {appService} from "../AppService";
 import {bindRequestContext, logEvent} from "../utils/EventLog";
 import {safePath} from "./RequestLogMiddleware";
 
+/**
+ * Options of the `audited` middleware: how to describe the record the action touched and what extra
+ * context to log.
+ */
 export interface AuditedOptions {
     /** What the action was done to, read from the request (route params) when the response is sent. */
     entity?: (req: Request) => {type: string; id?: number; label?: string} | undefined;

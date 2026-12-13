@@ -8,8 +8,11 @@ import {VaultRoleCode} from "../types/vault";
 
 /** An account that has been idle long enough to be warned or deleted. */
 export interface InactiveAccount {
+    /** Account id. */
     id: number;
+    /** Display name. */
     name: string;
+    /** Email address the warning is sent to. */
     email: string;
     /** When the current deletion warning was sent; null if none since the last activity. */
     warnedAt: Date | null;

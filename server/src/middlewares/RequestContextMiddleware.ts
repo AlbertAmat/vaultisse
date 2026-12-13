@@ -13,6 +13,11 @@ import {randomUUID} from "crypto";
 import {NextFunction, Request, Response} from "express";
 import {runWithRequestContext} from "../utils/EventLog";
 
+/**
+ * Shape an incoming request id must have to be reused (8-64 letters, digits, dot, underscore or
+ * dash); anything else is replaced by a generated id, so a client cannot inject odd characters into
+ * the logs.
+ */
 const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/;
 
 /**

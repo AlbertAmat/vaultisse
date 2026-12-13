@@ -8,6 +8,9 @@ import {Pool, PoolClient} from "pg";
 import crypto from "crypto";
 import {UserSession} from "../types/user";
 
+/**
+ * The result of opening a session: the key to embed in the token and the id of the stored row.
+ */
 export interface CreatedSession {
     /** Opaque random value embedded in the session JWT's `sid` claim - never the JWT itself. */
     sessionKey: string;

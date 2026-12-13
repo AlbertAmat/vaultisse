@@ -8,6 +8,10 @@ import {UnauthorizedError, ValidationError} from "../errors/DomainError";
 import {SessionCookie} from "../utils/SessionCookie";
 import {ASSETS_DIR, CLIENT_DIST_DIR} from "../utils/Paths";
 
+/**
+ * Absolute path of the built client (`client/dist`), from which the single-page app shell and its
+ * assets are served.
+ */
 export const clientDistPath = CLIENT_DIST_DIR;
 
 /** Thin HTTP<->service glue for the Auth resource (password login/2FA/register/logout, SSO, and serving the SPA shell). Constructed once per process (see AuthRoute.ts) and reused across requests. */
@@ -178,6 +182,11 @@ export class AuthController {
      * @param res Express response.
      */
     public async oidcCallback(req: Request, res: Response): Promise<void> {
+        /**
+         * Aborts a failed single sign-on attempt: removes the pending-login cookie and sends the
+         * browser back to the login page with `?error=sso`, so the user sees a generic error
+         * without leaking why it failed.
+         */
         const fail = () => {
             SessionCookie.clearOidcPendingCookie(res);
             res.redirect("/login?error=sso");
@@ -188,6 +197,12 @@ export class AuthController {
             return;
         }
 
+        /**
+         * Reads a query parameter as a string.
+         *
+         * @param name Parameter name.
+         * @returns The value, or undefined when it is missing or sent more than once (an array).
+         */
         const queryVal = (name: string): string | undefined =>
             typeof req.query[name] === "string" ? req.query[name] as string : undefined;
 

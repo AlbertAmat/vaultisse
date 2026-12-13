@@ -11,8 +11,19 @@
  */
 import {Request, Response, NextFunction} from "express";
 
+/**
+ * Paths that stay writable in demo mode, so visitors can still sign in as the demo user.
+ */
 const ALLOWED_WRITE_PATHS = new Set(["/login", "/login/2fa"]);
 
+/**
+ * Express middleware that answers 403 to every state-changing request when `DEMO_MODE=true`;
+ * otherwise it does nothing.
+ *
+ * @param req Express request.
+ * @param res Express response.
+ * @param next Continues the chain.
+ */
 export const blockWritesInDemo = (req: Request, res: Response, next: NextFunction) => {
     if (process.env.DEMO_MODE !== "true") {
         return next();

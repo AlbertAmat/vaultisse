@@ -24,22 +24,52 @@
 import axios from "axios";
 import {BookRegionRepository} from "./BookRegionRepository";
 
+/**
+ * User agent sent to Google Books, Open Library and the other providers, identifying the project.
+ */
 const USER_AGENT = "vaultisse-server/1.0 (homelab catalog)";
+/**
+ * Headers for the providers that answer JSON.
+ */
 const JSON_HEADERS = {
     "User-Agent": USER_AGENT,
     Accept: "application/json",
 };
+/**
+ * Headers for the providers that answer HTML pages.
+ */
 const HTML_HEADERS = {
     "User-Agent": USER_AGENT,
     Accept: "text/html",
 };
 
+/**
+ * Google Books volumes search endpoint.
+ */
 const GB_VOLUMES = "https://www.googleapis.com/books/v1/volumes";
+/**
+ * Open Library search endpoint (`search.json`).
+ */
 const OL_SEARCH = "https://openlibrary.org/search.json";
+/**
+ * Open Library `api/books` endpoint, which accepts `bibkeys`.
+ */
 const OL_API_BOOKS = "https://openlibrary.org/api/books";
+/**
+ * Open Library endpoint that resolves an ISBN to an edition.
+ */
 const OL_ISBN = "https://openlibrary.org/isbn";
+/**
+ * Open Library cover images by ISBN.
+ */
 const OL_COVER_ISBN = "https://covers.openlibrary.org/b/isbn";
+/**
+ * Open Library cover images by cover id.
+ */
 const OL_COVER_ID = "https://covers.openlibrary.org/b/id";
+/**
+ * Online ISBN store whose product page is scraped as a last fallback.
+ */
 const ISBN_STORE = "https://www.paquebote.com";
 
 /**
@@ -121,6 +151,10 @@ const ISO639_2_TO_1: Record<string, string> = {
 
 /** OL's missing-cover placeholder is a tiny GIF; reject anything that small. */
 const MIN_COVER_BYTES = 800;
+/**
+ * Largest cover, in bytes, that is stored inline as a data URI in the book record (about 500 kB);
+ * bigger images are left as URLs.
+ */
 const MAX_INLINE_COVER_BYTES = 500_000;
 
 /**
@@ -134,14 +168,23 @@ const LIBRARYTHING_PLACEHOLDER_MAX_BYTES = 1000;
 
 /** Google-shaped volume so `BooksRoute.ts` can keep its existing destructure. */
 export interface BookVolumeInfo {
+    /** Title of the book. */
     title?: string;
+    /** Author names. */
     authors?: string[];
+    /** Description or synopsis. */
     description?: string;
+    /** Subjects or categories. */
     categories?: string[];
+    /** Publisher name. */
     publisher?: string;
+    /** Publication date as the provider gave it (a year or a full date). */
     publishedDate?: string;
+    /** Number of pages. */
     pageCount?: number;
+    /** Language code of the text. */
     language?: string;
+    /** Cover images; only the thumbnail is used. */
     imageLinks?: {thumbnail?: string} | null;
 }
 

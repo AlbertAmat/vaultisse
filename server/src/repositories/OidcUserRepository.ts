@@ -6,20 +6,37 @@
 import {Pool, PoolClient} from "pg";
 import {ResolvedAuthUser} from "../types/auth";
 
+/**
+ * An existing account found while resolving an SSO login.
+ */
 export interface OidcAccountRow {
+    /** Account id. */
     id: number;
+    /** Token version, copied into the new session token. */
     tokenVersion: number;
+    /** Whether an admin blocked the account. */
     disabled: boolean;
+    /** Issuer the account is already linked to, or null if it was never linked. */
     oidcIssuer: string | null;
+    /** Subject at that issuer, or null if it was never linked. */
     oidcSub: string | null;
 }
 
+/**
+ * Values of a new account created on first SSO login.
+ */
 export interface NewOidcUserFields {
+    /** Display name from the provider. */
     name: string;
+    /** Public short code generated for the account. */
     code: string;
+    /** Email address from the provider. */
     email: string;
+    /** Hash of a random password, so the account can never be entered with a password it does not know. */
     passwordHash: string;
+    /** Issuer the account is linked to. */
     issuer: string;
+    /** Subject at that issuer. */
     sub: string;
 }
 

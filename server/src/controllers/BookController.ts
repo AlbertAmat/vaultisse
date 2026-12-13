@@ -10,7 +10,15 @@ import {SortType} from "@vaultisse/types/search/SortType";
 
 // Multer setup - store in memory
 const storage = multer.memoryStorage();
+/**
+ * Largest cover image accepted, in megabytes; exported so the route can report the same number in
+ * its error message.
+ */
 const maxCoverImageSizeMb = 4;
+/**
+ * Multer upload middleware for book cover images: keeps the file in memory (no temp file on disk),
+ * limits its size to {@link maxCoverImageSizeMb} and accepts only PNG or JPEG.
+ */
 export const upload = multer({
     storage,
     limits: {fileSize: maxCoverImageSizeMb * 1024 * 1024},

@@ -18,6 +18,14 @@
 import {ErrorRequestHandler} from "express";
 import multer from "multer";
 
+/**
+ * Builds the error handler that turns a rejected upload into a readable answer: 413 for an
+ * oversized file, 400 for anything else (wrong type, malformed request).
+ *
+ * @param maxSizeMb The limit, quoted in the error message.
+ * @param format `text` for a plain-text body, `json` for `{error}`.
+ * @returns The error-handling middleware.
+ */
 export function handleUploadError(maxSizeMb: number, format: "text" | "json" = "text"): ErrorRequestHandler {
     return (err, req, res, next) => {
         if (!err) {

@@ -7,6 +7,7 @@ import {Pool, PoolClient} from "pg";
 
 /** A pending, unexpired verification link. */
 export interface PendingEmailVerification {
+    /** Account the link belongs to. */
     userId: number;
     /** Set for an email change awaiting confirmation; null for a new registration. */
     newEmail: string | null;
@@ -16,7 +17,9 @@ export interface PendingEmailVerification {
 
 /** An unverified account that could be sent a new link. */
 export interface UnverifiedAccount {
+    /** Account id. */
     id: number;
+    /** Address the link is sent to. */
     email: string;
     /** Whether a link was already sent within the resend cooldown. */
     recentlySent: boolean;

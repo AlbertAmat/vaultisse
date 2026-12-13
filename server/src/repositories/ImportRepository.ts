@@ -1,17 +1,31 @@
 import {Pool, PoolClient} from "pg";
 import {BookRepository} from "./BookRepository";
 
+/**
+ * The values of one imported book row, after the CSV importer mapped them to catalog ids.
+ */
 export interface InsertImportedBookFields {
+    /** Title of the book. */
     name: string;
+    /** Description, if the file had one. */
     description: string | null;
+    /** Cover image URL, if known. */
     imageUrl: string | null;
+    /** ISBN, if known. */
     isbn: string | null;
+    /** Id of the category (found or created), or null. */
     categoryId: number | null;
+    /** Id of the format (e.g. paperback), or null. */
     formatId: number | null;
+    /** Publisher name. */
     publisher: string | null;
+    /** Publication date as text. */
     publishedDate: string | null;
+    /** Language code, e.g. `en`. */
     languageCode: string | null;
+    /** Number of pages. */
     pages: number | null;
+    /** Reading status (see ReadingStatusEnum) to store for the importing user, or null for none. */
     readingStatus: number | null;
 }
 

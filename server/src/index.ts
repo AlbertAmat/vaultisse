@@ -11,6 +11,10 @@ import {appService} from "./AppService";
 import {ADMIN_COMMANDS, runAdminCli} from "./admin/AdminCli";
 import {ProcessMonitor} from "./utils/ProcessMonitor";
 
+/**
+ * First command-line argument after the script name; when it is one of the admin commands the
+ * process runs that command and exits instead of starting the servers.
+ */
 const command = process.argv[2];
 
 if (command && ADMIN_COMMANDS.includes(command)) {

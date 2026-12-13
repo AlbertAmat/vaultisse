@@ -13,16 +13,33 @@ import type {BookVolumeInfo} from "./BookMetadataRepository";
 export class BookRegionRepository {
 
 	/**
-	 *
-	 * @private
+	 * Region codes that have a national library to ask: Spain (`ES`, BNE), Italy (`IT`, SBN) and
+	 * Germany (`DE`, DNB).
 	 */
 	private SUPPORTED_REGIONS = ["ES", "IT", "DE"]
 
+	/**
+	 * Timeout, in milliseconds, of every request to a national library.
+	 */
 	private static readonly TIMEOUT_MS = 8000;
+	/**
+	 * User agent sent to the libraries, which identifies the project so they can contact it if
+	 * needed.
+	 */
 	private static readonly USER_AGENT = "Vaultisse/1.0 (+https://github.com/AlbertAmat/vaultisse)";
 
+	/**
+	 * Endpoint of the German National Library's SRU search service.
+	 */
 	private static readonly DNB_SRU = "https://services.dnb.de/sru/dnb";
+	/**
+	 * Endpoint of the Spanish National Library's SPARQL service.
+	 */
 	private static readonly BNE_SPARQL = "http://datos.bne.es/sparql";
+	/**
+	 * Host and database of the Italian national catalogue's Z39.50 server, queried through the
+	 * `yaz` client.
+	 */
 	private static readonly SBN_Z3950 = {host: "opac.sbn.it:2100", database: "nopac"};
 
 	/**
@@ -37,6 +54,11 @@ export class BookRegionRepository {
 		date: "http://datos.bne.es/def/P3003",
 	};
 
+	/**
+	 * XML parser configured for library answers: keeps attributes (prefixed `@_`), drops namespace
+	 * prefixes and always returns records, fields and subfields as arrays, even when there is only
+	 * one.
+	 */
 	private readonly xml = new XMLParser({
 		ignoreAttributes: false,
 		attributeNamePrefix: "@_",
@@ -45,17 +67,23 @@ export class BookRegionRepository {
 	});
 
 	/**
+	 * Tells whether a region has a national library lookup.
 	 *
-	 * @param region
+	 * @param region Two-letter region code, upper case.
+	 * @returns True when the region is one of the supported ones.
 	 */
 	public regionSupported(region: string): boolean {
 		return this.SUPPORTED_REGIONS.includes(region)
 	}
 
 	/**
+	 * Looks the ISBN up in the national library of the region and returns the book data in the same
+	 * shape as the other metadata providers.
 	 *
-	 * @param isbn
-	 * @param region
+	 * @param isbn ISBN-10 or ISBN-13, with or without hyphens.
+	 * @param region Two-letter country code (`ES`, `IT` or `DE`), case-insensitive.
+	 * @returns The book data, or null when the region or ISBN is invalid, the library does not know
+	 *   the book or the request fails.
 	 */
 	public async addBook(isbn: string, region: string): Promise<BookVolumeInfo | null> {
 
@@ -99,6 +127,11 @@ export class BookRegionRepository {
 	 */
 	private async __fetchDNB(isbn: string): Promise<BookVolumeInfo | null> {
 
+		/**
+		 * Runs one SRU search against the DNB.
+		 *
+		 * @param recordSchema Record format requested from the library (e.g. `MARC21-xml`).
+		 */
 		const search = (recordSchema: string) => this.__get<string>(BookRegionRepository.DNB_SRU, {
 			version: "1.1",
 			operation: "searchRetrieve",
@@ -311,6 +344,13 @@ export class BookRegionRepository {
 		if (!record) return null;
 
 		const fields: any[] = record.datafield ?? [];
+		/**
+		 * Reads the values of one MARC subfield.
+		 *
+		 * @param tag Field tag, e.g. `245`.
+		 * @param code Subfield code, e.g. `a`.
+		 * @returns The trimmed, non-empty values.
+		 */
 		const sub = (tag: string, code: string): string[] =>
 			fields
 				.filter(f => f["@_tag"] === tag)
@@ -347,9 +387,10 @@ export class BookRegionRepository {
 	}
 
 	/**
+	 * Reads a MARC21 record out of the text the `yaz-client` prints and converts it to book data.
 	 *
-	 * @param output
-	 * @private
+	 * @param output Raw output of the Z39.50 session, containing the record dump.
+	 * @returns The book data, or null when no record is found.
 	 */
 	private __parseSbnMarc21(output: string): BookVolumeInfo | null {
 		// Find the actual MARC record.
@@ -362,6 +403,12 @@ export class BookRegionRepository {
 
 		const record = output.slice(recordStart);
 
+		/**
+		 * Collects the `$` subfield values of every line of the record that starts with a MARC tag.
+		 *
+		 * @param tag Field tag, e.g. `245`.
+		 * @returns The subfield texts.
+		 */
 		const getField = (tag: string): string[] => {
 			const lines = record
 				.split(/\r?\n/)
@@ -492,6 +539,12 @@ export class BookRegionRepository {
 		return null;
 	}
 
+	/**
+	 * Computes the ISBN-13 check digit.
+	 *
+	 * @param first12 The first twelve digits.
+	 * @returns The check digit as a string.
+	 */
 	private __isbn13CheckDigit(first12: string): string {
 		const sum = [...first12].reduce((acc, c, i) => acc + Number(c) * (i % 2 === 0 ? 1 : 3), 0);
 		return String((10 - (sum % 10)) % 10);

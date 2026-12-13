@@ -38,6 +38,10 @@ import {UserSessionRepository} from "../repositories/UserSessionRepository";
 /** Sentinel `sid` for the fake ALLOW_DEV_AUTH token - never matches a real `user_sessions` row. Exported so handlers reissuing a token (e.g. password change) can fall back to it when `req.sessionKey` is unset. */
 export const DEV_SESSION_KEY = "dev";
 
+/**
+ * Result of resolving a session: `ok` (valid session attached to the request), `no-token` (no
+ * credentials sent) or `unauthorized` (credentials present but not valid).
+ */
 type SessionResolution = "ok" | "no-token" | "unauthorized";
 
 /**

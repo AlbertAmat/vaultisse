@@ -12,29 +12,55 @@ import jwt from "jsonwebtoken";
 import {appService} from "../AppService";
 import {SessionCookie} from "../utils/SessionCookie";
 
+/**
+ * JWT audience of the short-lived cookie that carries the sign-in state between the redirect to the
+ * identity provider and the callback; keeps such a token from being accepted as a session.
+ */
 const OIDC_PENDING_AUDIENCE = "vaultisse-oidc-pending";
 
+/**
+ * The identity data read from the provider's verified ID token or user-info answer.
+ */
 export interface OidcClaims {
+    /** Issuer URL; together with `sub` it identifies the person at the provider. */
     issuer: string;
+    /** Stable subject id of the user at the provider. */
     sub: string;
+    /** Email address the provider reports. */
     email: string;
+    /** Whether the provider says the email address was verified. */
     emailVerified: boolean;
+    /** Full name, if the provider sent one. */
     name?: string;
+    /** Preferred username, if the provider sent one. */
     preferredUsername?: string;
     /** Values of the configured groups claim; empty when the claim is absent. */
     /** Group names from the IdP, or null when the IdP sent no groups claim at all (then group sync must not run). */
     groups: string[] | null;
 }
 
+/**
+ * The values stored in the pending-login cookie while the user is at the identity provider.
+ */
 interface OidcPendingPayload {
+    /** Random value that must come back unchanged in the callback (protects against forged callbacks). */
     state: string;
+    /** Random value that must appear in the ID token (protects against replayed tokens). */
     nonce: string;
+    /** PKCE secret whose hash was sent with the request; needed to redeem the authorization code. */
     codeVerifier: string;
 }
 
 /** OIDC authorization-code + PKCE flow against the configured IdP. A static-only utility class - stateless across requests other than the discovered-client cache below (a process-wide singleton, not per-caller state), same treatment as BookMetadataRepository.ts. */
 export class OidcRepository {
+    /**
+     * Discovered client of the identity provider, kept in memory so the discovery document is
+     * fetched only once.
+     */
     private static cachedClient: Client | null = null;
+    /**
+     * Issuer the cached client was created for; a different configured issuer discards the cache.
+     */
     private static cachedIssuer: string | null = null;
 
     /** Static-only utility class, never instantiated. */
