@@ -97,26 +97,51 @@ import CardPreview from "@/views/customers/components/CardPreview.vue";
 import {downloadCardPdf} from "@/utils/customerCard";
 import {readAsDataUrl} from "@/utils/readAsDataUrl";
 
+/**
+ * The component's props: the customer and whether the dialog is open.
+ */
 const props = defineProps<{customerId: number, modelValue: boolean}>();
+/**
+ * Events emitted by the dialog.
+ */
 const emit = defineEmits<{(e: 'update:modelValue', value: boolean): void}>();
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/** Two-way binding of the dialog's open state. */
 const dialog = computed({
 	get: () => props.modelValue,
 	set: (val: boolean) => emit('update:modelValue', val),
 });
 
+/** The customer's card data, or null while loading. */
 const card: Ref<ICustomerCard | null> = ref(null);
+/** The vault's card settings, or null while loading. */
 const settings: Ref<ICardSettings | null> = ref(null);
+/** The card preview component, used to read its canvas for the download. */
 const preview = ref<InstanceType<typeof CardPreview> | null>(null);
+/** True while the card is being saved. */
 const saving = ref(false);
+/**
+ * The new photo chosen but not yet saved.
+ */
 let photoFile: File | null = null;
+/**
+ * Whether the user removed the photo and has not saved yet.
+ */
 let photoRemoved = false;
 
+/**
+ * What the preview draws, or null until card and settings are loaded.
+ */
 const content = computed(() => card.value && settings.value && card.value.member_since
 	? {customer: {...card.value}, settings: settings.value, memberSinceLabel: t(AppLabels.CARD_MEMBER_SINCE)}
 	: null);
 
+/**
+ * Takes the photo chosen by the user and shows it on the preview.
+ * @param value The chosen file(s).
+ */
 async function pickPhoto(value: File | File[] | null) {
 	const file = Array.isArray(value) ? value[0] : value;
 	if (!file || !card.value) {
@@ -127,6 +152,9 @@ async function pickPhoto(value: File | File[] | null) {
 	card.value.photo = await readAsDataUrl(file);
 }
 
+/**
+ * Removes the photo from the preview and remembers to delete it on save.
+ */
 function removePhoto() {
 	photoFile = null;
 	photoRemoved = true;
@@ -135,6 +163,9 @@ function removePhoto() {
 	}
 }
 
+/**
+ * Downloads the card as a PDF.
+ */
 function download() {
 	const canvas = preview.value?.getCanvas();
 	if (canvas && card.value) {
@@ -142,6 +173,9 @@ function download() {
 	}
 }
 
+/**
+ * Saves the member-since date and the photo changes.
+ */
 async function save() {
 	if (!card.value) {
 		return;
@@ -164,6 +198,7 @@ async function save() {
 	}
 }
 
+/** Loads the card and the settings when the dialog is created. */
 onMounted(async () => {
 	[card.value, settings.value] = await Promise.all([api.customers.getCard(props.customerId), api.customers.getCardSettings()]);
 });

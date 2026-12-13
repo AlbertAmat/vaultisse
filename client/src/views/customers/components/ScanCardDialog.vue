@@ -111,30 +111,53 @@ import {AppLabels} from "@/plugins/i18n/AppLabels";
 import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarController";
 import BarcodeScanner from "@/components/barcodeScanner/BarcodeScanner.vue";
 
+/**
+ * The component's props: whether the dialog is open.
+ */
 const props = defineProps<{modelValue: boolean}>();
+/**
+ * Events emitted by the dialog.
+ */
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: boolean): void
 	/** A loan or return happened, so loan counts elsewhere are stale. */
 	(e: 'changed'): void
 }>();
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/** Two-way binding of the dialog's open state. */
 const dialog = computed({
 	get: () => props.modelValue,
 	set: (val: boolean) => emit('update:modelValue', val),
 });
 
+/** The card barcode typed or scanned. */
 const cardCode = ref("");
+/** The book code typed or scanned for lending. */
 const bookCode = ref("");
+/** The scanned customer's card data, loans and history, or null. */
 const activity = shallowRef<ICardActivity | null>(null);
+/** The active tab (loans or history). */
 const tab = ref("loans");
+/** True while a card is being looked up. */
 const scanning = ref(false);
+/** True while a book is being lent. */
 const lending = ref(false);
+/** Stock codes being returned right now. */
 const returning: Ref<string[]> = ref([]);
+/** The book code input, focused after a successful card scan. */
 const bookInput = ref<HTMLInputElement | null>(null);
 
+/**
+ * Formats an ISO date in the user's locale, or "-" when empty.
+ */
 const formatDate = (value: string | null) => value ? new Date(value).toLocaleDateString() : "-";
 
+/**
+ * Looks up the scanned card and shows the customer's loans and history.
+ * @param code The card's barcode value.
+ */
 async function scan(code: string) {
 	if (!code.trim() || scanning.value) {
 		return;
@@ -155,6 +178,10 @@ async function scan(code: string) {
 	}
 }
 
+/**
+ * Lends the book with the scanned code to the scanned customer.
+ * @param code The book's stock code.
+ */
 async function lend(code: string) {
 	const current = activity.value;
 	if (!current || !code.trim() || lending.value) {
@@ -178,6 +205,10 @@ async function lend(code: string) {
 	}
 }
 
+/**
+ * Returns a book the scanned customer has on loan and refreshes their activity.
+ * @param code The book's stock code.
+ */
 async function giveBack(code: string) {
 	const current = activity.value;
 	if (!current) {

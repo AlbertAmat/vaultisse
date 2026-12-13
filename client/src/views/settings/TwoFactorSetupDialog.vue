@@ -113,27 +113,48 @@ import {appSnackbarController} from "@/components/appSnackbar/AppSnackbarControl
 import {useI18n} from "vue-i18n";
 import {AppLabels} from "@/plugins/i18n/AppLabels";
 
+/**
+ * Props of the dialog.
+ */
 interface Props {
+	/** Controller of the settings page. */
 	controller: SettingsController,
 }
 
+/**
+ * The component's props.
+ */
 const props = defineProps<Props>();
 
+/** Translation function for UI labels. */
 const {t} = useI18n();
 
+/** Whether the dialog is open. */
 const dialog = ref(false);
+/** Current step: scanning the QR code, or showing the backup codes. */
 const step = ref<"scan" | "backupCodes">("scan");
 
+/** True while the setup secret and QR code are being requested. */
 const loadingSetup = ref(false);
+/** True while the entered code is being verified. */
 const enabling = ref(false);
 
+/** Error message to show, or null. */
 const error = ref(null);
 
+/** The authenticator secret, to type in by hand. */
 const secret = ref("");
+/** QR code of the secret as a data URL. */
 const qrCodeDataUrl = ref("");
+/** The six-digit code the user typed from their authenticator app. */
 const code = ref("");
+/** One-time backup codes shown after enabling. */
 const backupCodes = ref<string[]>([]);
 
+/**
+ * Resets the dialog and requests a new secret and QR code each time it opens.
+ * @param open The new open state.
+ */
 async function onDialogToggle(open: boolean) {
 	if (!open) {
 		return;
@@ -156,6 +177,9 @@ async function onDialogToggle(open: boolean) {
 	}
 }
 
+/**
+ * Verifies the typed code, enables two-factor authentication and shows the backup codes.
+ */
 async function enable() {
 	try {
 		enabling.value = true;
@@ -169,6 +193,9 @@ async function enable() {
 	}
 }
 
+/**
+ * Marks two-factor as enabled for the user, shows a confirmation and closes the dialog.
+ */
 function finish() {
 	props.controller.getUser().setTotpEnabled(true);
 	appSnackbarController.show({message: t(AppLabels.TWOFA_ENABLED_SNACKBAR)});
