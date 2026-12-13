@@ -407,7 +407,7 @@ export class AuthService {
      * @returns The full session token.
      */
     public async completeSso(
-        query: {code?: string; state?: string; error?: string; error_description?: string},
+        query: {code?: string; state?: string; iss?: string; scope?: string; error?: string; error_description?: string},
         pendingCookieToken: string | undefined,
         userAgent: string | undefined,
         ip: string | undefined

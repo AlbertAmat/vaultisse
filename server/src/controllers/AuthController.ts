@@ -196,6 +196,8 @@ export class AuthController {
                 {
                     code: queryVal("code"),
                     state: queryVal("state"),
+                    iss: queryVal("iss"),
+                    scope: queryVal("scope"),
                     error: queryVal("error"),
                     error_description: queryVal("error_description"),
                 },

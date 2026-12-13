@@ -203,12 +203,12 @@ export class OidcRepository {
      * code, and returns the IdP claims (ID token, falling back to userinfo
      * for email/name when the ID token omitted them).
      *
-     * @param query Callback query params (code/state, or an IdP-reported error).
+     * @param query Callback query params (code/state/iss/scope, or an IdP-reported error).
      * @param pendingToken Raw `oidc_pending` cookie value.
      * @returns The normalized IdP claims.
      */
     public static async completeOidcAuthorization(
-        query: {code?: string; state?: string; error?: string; error_description?: string},
+        query: {code?: string; state?: string; iss?: string; scope?: string; error?: string; error_description?: string},
         pendingToken: string | undefined
     ): Promise<OidcClaims> {
         if (query.error) {
@@ -225,10 +225,21 @@ export class OidcRepository {
             throw new Error("OIDC is not configured");
         }
 
+        const callbackParams: Record<string, string> = {
+            code: query.code,
+            state: query.state,
+        };
+        if (query.iss) {
+            callbackParams.iss = query.iss;
+        }
+        if (query.scope) {
+            callbackParams.scope = query.scope;
+        }
+
         const client = await OidcRepository.getClient();
         const tokenSet = await client.callback(
             config.redirectUri,
-            {code: query.code, state: query.state},
+            callbackParams,
             {code_verifier: pending.codeVerifier, state: pending.state, nonce: pending.nonce}
         );
 
