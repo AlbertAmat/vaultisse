@@ -9,6 +9,11 @@ import IDashboard from "@vaultisse/types/dashboard/IDashboard";
  */
 export class DashboardService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /** @returns Every KPI/chart series the dashboard view needs, in one call. */

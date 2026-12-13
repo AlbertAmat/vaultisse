@@ -22,21 +22,38 @@ import {SearchService} from "./SearchService";
 import {UserService} from "./UserService";
 import {VaultService} from "./VaultService";
 
+/**
+ * The full set of typed API services for the library app, one property per feature area.
+ * Create it with the factory exported from this module and share a single instance.
+ */
 export interface ApiClient {
     /** The underlying axios instance, for requests no service covers. */
     http: AxiosInstance;
+    /** Server-wide info and authentication (login, logout, OIDC, sessions). */
     app: AppService;
+    /** Authors: search, lookup, create, edit, delete. */
     authors: AuthorsService;
+    /** Books and their physical copies (stocks). */
     books: BookService;
+    /** Book categories. */
     categories: CategoriesService;
+    /** Customer groups (the tree customers are filed under). */
     customerGroups: CustomerGroupService;
+    /** Customers (library members), cards and loan history. */
     customers: CustomersService;
+    /** Dashboard statistics. */
     dashboard: DashboardService;
+    /** Importing and exporting books from CSV and other sources. */
     imports: ImportService;
+    /** Loans: lending, returning and history. */
     loans: LoansService;
+    /** Shelf locations. */
     locations: LocationsService;
+    /** Catalog search and sorting. */
     search: SearchService;
+    /** The signed-in user's profile, settings and activity log. */
     users: UserService;
+    /** Vaults (libraries), their members, invites and roles. */
     vaults: VaultService;
 }
 

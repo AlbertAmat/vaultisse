@@ -10,6 +10,11 @@ import IPolicyResponse from "@vaultisse/types/IPolicyResponse";
  */
 export class AppService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /** @returns The running server's version and uptime. */

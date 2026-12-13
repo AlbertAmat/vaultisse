@@ -12,6 +12,11 @@ import ILocationBook from "@vaultisse/types/location/ILocationBook";
  */
 export class LocationsService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /** @returns Every location, with each one's total book count. */

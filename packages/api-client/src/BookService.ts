@@ -17,6 +17,11 @@ import {ReadingStatusEnum} from "@vaultisse/types/book/IReadingStatus";
  */
 export class BookService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /**

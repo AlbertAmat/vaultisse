@@ -11,6 +11,11 @@ import {ICustomerGroup} from "@vaultisse/types/customer/ICustomerGroup";
  */
 export class CustomerGroupService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /** @returns Every customer group, with each group's member count. */

@@ -18,6 +18,10 @@
 import axios, {AxiosError, AxiosInstance} from "axios";
 import {AppError, AppErrorsList} from "@vaultisse/types/AppError";
 
+/**
+ * Adds the library's own per-request options to axios, so callers can pass them in a request
+ * config.
+ */
 declare module "axios" {
     interface AxiosRequestConfig {
         /** When true, the interceptor does not call `onError` - the caller renders its own error UI. */
@@ -28,6 +32,9 @@ declare module "axios" {
 /** Path every REST route is mounted under (see server/src/AppService.ts's `ROUTE_PREFIX`). */
 export const API_PATH_PREFIX = "/api/rest";
 
+/**
+ * Options accepted when creating the shared axios instance used by every service.
+ */
 export interface HttpClientOptions {
     /**
      * Origin of the Vaultisse server, without a trailing path (e.g. `https://books.example.com`).

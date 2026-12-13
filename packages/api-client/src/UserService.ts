@@ -12,6 +12,11 @@ import IActivityLogEntry from "@vaultisse/types/user/IActivityLogEntry";
  */
 export class UserService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /**

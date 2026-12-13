@@ -10,6 +10,11 @@ import {IImportResult, ImportOrigin} from "@vaultisse/types/import/IImportResult
  */
 export class ImportService {
 
+    /**
+     * Creates the service.
+     * @param http The shared axios instance every request goes through (carries base URL and error
+     *   handling).
+     */
     constructor(private readonly http: AxiosInstance) {}
 
     /**
