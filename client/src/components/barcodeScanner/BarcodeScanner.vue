@@ -81,7 +81,7 @@
  * id would attach the reader to whichever instance's element happens to be
  * first in the DOM instead of the one the user actually opened.
  */
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { BarcodeFormat, ChecksumException, DecodeHintType, FormatException, NotFoundException } from "@zxing/library";
 import { useI18n } from "vue-i18n";
@@ -130,8 +130,17 @@ hints.set(DecodeHintType.TRY_HARDER, true);
 // html5-qrcode config (fps: 10) instead.
 const codeReader = new BrowserMultiFormatReader(hints, {delayBetweenScanAttempts: 100});
 let controls: { stop: () => void } | null = null;
+// Bumped on every stop, so a camera start that is still pending can tell that
+// it is no longer wanted.
+let startSequence = 0;
+// Camera starts run one at a time: they all share one <video> element, and
+// stopping a stream also clears that element.
+let startQueue: Promise<void> = Promise.resolve();
+// False until the browser reveals device ids and labels (camera permission).
+let devicesIdentified = false;
 
 function stopScanner() {
+	startSequence++;
 	controls?.stop();
 	controls = null;
 	zoomRange.value = null;
@@ -196,12 +205,15 @@ async function triggerFocus() {
 async function loadDevices() {
 	try {
 		const devices = await BrowserMultiFormatReader.listVideoInputDevices();
+		devicesIdentified = devices.length > 0 && devices.every((d) => d.deviceId && d.label);
 		videoDevices.value = devices.map((d, idx) => ({
 			deviceId: d.deviceId,
 			label: d.label || `Camera ${idx + 1}`,
 		}));
 
-		if (videoDevices.value.length > 0) {
+		// Without ids there is nothing to choose between yet, and choosing
+		// would throw away the saved camera.
+		if (devicesIdentified) {
 			const savedExists = videoDevices.value.some((d) => d.deviceId === selectedDeviceId.value);
 			if (!savedExists) {
 				// Multi-lens phones often expose ultra-wide/macro cameras alongside
@@ -222,11 +234,22 @@ async function loadDevices() {
 	}
 }
 
-async function startScanner() {
-	if (!videoRef.value) {
+/** Stops the current camera and starts the selected one once earlier starts have settled. */
+function startScanner(): Promise<void> {
+	stopScanner();
+	const sequence = startSequence;
+	const start = startQueue.then(() => openCamera(sequence));
+	startQueue = start.catch(() => {});
+	return start;
+}
+
+/** Opens the camera, unless a later stop or start has replaced this request. */
+async function openCamera(sequence: number): Promise<void> {
+	const isStale = () => sequence !== startSequence;
+	if (isStale() || !videoRef.value) {
 		return;
 	}
-	stopScanner();
+	const openedUnidentified = !devicesIdentified;
 
 	const baseVideoConstraints: MediaTrackConstraints = {
 		// Ask for a bigger frame than the getUserMedia default
@@ -242,36 +265,61 @@ async function startScanner() {
 		advanced: [{focusMode: "continuous"}] as unknown as MediaTrackConstraintSet[],
 	};
 
-	const videoConstraints: MediaTrackConstraints = selectedDeviceId.value
+	// A saved id can't be checked before the devices are identified, so it is
+	// only a preference then: requiring a stale one would fail the start.
+	const videoConstraints: MediaTrackConstraints = selectedDeviceId.value && devicesIdentified
 		? {...baseVideoConstraints, deviceId: {exact: selectedDeviceId.value}}
-		: {...baseVideoConstraints, facingMode: "environment"};
+		: {...baseVideoConstraints, facingMode: "environment", deviceId: selectedDeviceId.value};
 
-	controls = await codeReader.decodeFromConstraints(
-		{video: videoConstraints},
-		videoRef.value,
-		(result, error) => {
-			if (result) {
-				emit("value", result.getText());
-				dialog.value = false;
-				stopScanner();
-				return;
-			}
-			// NotFoundException/ChecksumException/FormatException just mean no
-			// valid barcode was found in this particular frame, which zxing
-			// throws on almost every frame during normal scanning. Anything
-			// else is a real decoding problem worth surfacing.
-			const isExpectedMiss = error instanceof NotFoundException
-				|| error instanceof ChecksumException
-				|| error instanceof FormatException;
-			if (error && !isExpectedMiss) {
-				console.warn("Barcode scan error:", error);
-			}
+	const onDecode: Parameters<typeof codeReader.decodeFromConstraints>[2] = (result, error) => {
+		if (isStale()) {
+			return;
 		}
-	);
+		if (result) {
+			emit("value", result.getText());
+			dialog.value = false;
+			stopScanner();
+			return;
+		}
+		// NotFoundException/ChecksumException/FormatException just mean no
+		// valid barcode was found in this particular frame, which zxing
+		// throws on almost every frame during normal scanning. Anything
+		// else is a real decoding problem worth surfacing.
+		const isExpectedMiss = error instanceof NotFoundException
+			|| error instanceof ChecksumException
+			|| error instanceof FormatException;
+		if (error && !isExpectedMiss) {
+			console.warn("Barcode scan error:", error);
+		}
+	};
 
-	// Re-fetch labels after permission is granted if they were initially blank
-	if (videoDevices.value.some((d) => !d.label || d.label.startsWith("Camera "))) {
+	let started: { stop: () => void };
+	try {
+		started = await codeReader.decodeFromConstraints({video: videoConstraints}, videoRef.value, onDecode);
+	} catch (err) {
+		if (isStale()) {
+			return;
+		}
+		throw err;
+	}
+	if (isStale()) {
+		started.stop();
+		return;
+	}
+	controls = started;
+
+	if (openedUnidentified) {
+		// Permission is granted now, so the preferred camera can be chosen.
 		await loadDevices();
+		if (isStale()) {
+			return;
+		}
+		const liveDeviceId = getActiveTrack()?.getSettings().deviceId;
+		if (devicesIdentified && liveDeviceId && liveDeviceId !== selectedDeviceId.value) {
+			controls.stop();
+			controls = null;
+			return openCamera(sequence);
+		}
 	}
 
 	setupTrackCapabilities();
@@ -317,6 +365,10 @@ watch(dialog, async (val) => {
 
 		try {
 			await loadDevices();
+			// The dialog may have been closed while the cameras were listed.
+			if (!dialog.value) {
+				return;
+			}
 			await startScanner();
 		} catch (err) {
 			console.error("Camera start error:", err);
@@ -326,6 +378,8 @@ watch(dialog, async (val) => {
 		stopScanner();
 	}
 });
+
+onBeforeUnmount(stopScanner);
 </script>
 
 <style scoped lang="scss">
