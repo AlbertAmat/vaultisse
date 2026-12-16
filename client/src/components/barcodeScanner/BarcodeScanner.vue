@@ -6,8 +6,19 @@
 			</v-btn>
 		</template>
 
-		<v-card max-height="400px" min-height="300px">
-			<v-card-title>{{t(AppLabels.SCAN_BARCODE)}}</v-card-title>
+		<v-card min-height="300px">
+			<v-card-title class="d-flex align-center justify-space-between">
+				<span>{{t(AppLabels.SCAN_BARCODE)}}</span>
+				<v-btn
+					v-if="videoDevices.length > 1"
+					size="small"
+					variant="tonal"
+					prepend-icon="mdi-camera-flip"
+					@click="cycleCamera"
+				>
+					{{ currentDeviceIndex + 1 }}/{{ videoDevices.length }}
+				</v-btn>
+			</v-card-title>
 			<v-divider></v-divider>
 
 			<v-card-text>
@@ -20,7 +31,36 @@
 					{{errorMessage}}
 				</v-alert>
 
-				<video v-show="!errorMessage" ref="videoRef" class="barcode-reader" muted playsinline></video>
+				<v-select
+					v-if="videoDevices.length > 1 && !errorMessage"
+					v-model="selectedDeviceId"
+					:items="videoDevices"
+					item-title="label"
+					item-value="deviceId"
+					density="compact"
+					variant="outlined"
+					hide-details
+					class="mb-3"
+					@update:model-value="restartWithSelectedCamera"
+				/>
+
+				<div v-show="!errorMessage" class="video-wrapper" @click="triggerFocus">
+					<video ref="videoRef" class="barcode-reader" muted playsinline></video>
+				</div>
+
+				<div v-if="zoomRange && !errorMessage" class="d-flex align-center mt-2">
+					<v-icon size="small" class="mr-2">mdi-magnify-minus</v-icon>
+					<v-slider
+						v-model="zoomLevel"
+						:min="zoomRange.min"
+						:max="Math.min(zoomRange.max, 4)"
+						:step="zoomRange.step || 0.1"
+						density="compact"
+						hide-details
+						@update:model-value="applyZoom"
+					/>
+					<v-icon size="small" class="ml-2">mdi-magnify-plus</v-icon>
+				</div>
 			</v-card-text>
 		</v-card>
 	</v-dialog>
@@ -41,7 +81,7 @@
  * id would attach the reader to whichever instance's element happens to be
  * first in the DOM instead of the one the user actually opened.
  */
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { BarcodeFormat, ChecksumException, DecodeHintType, FormatException, NotFoundException } from "@zxing/library";
 import { useI18n } from "vue-i18n";
@@ -52,10 +92,21 @@ const emit = defineEmits<{
 }>()
 
 const {t} = useI18n();
+const STORAGE_KEY = "vaultisse_barcode_camera_id";
 
 const dialog = ref(false);
 const videoRef = ref<HTMLVideoElement | null>(null);
 const errorMessage = ref<string | null>(null);
+
+const videoDevices = ref<{ deviceId: string; label: string }[]>([]);
+const selectedDeviceId = ref<string | undefined>(localStorage.getItem(STORAGE_KEY) || undefined);
+
+const zoomRange = ref<{ min: number; max: number; step: number } | null>(null);
+const zoomLevel = ref<number>(1);
+
+const currentDeviceIndex = computed(() =>
+	Math.max(0, videoDevices.value.findIndex((d) => d.deviceId === selectedDeviceId.value))
+);
 
 const hints = new Map();
 // ISBNs are always EAN-13. Keep a couple of related 1D formats plus QR
@@ -83,6 +134,168 @@ let controls: { stop: () => void } | null = null;
 function stopScanner() {
 	controls?.stop();
 	controls = null;
+	zoomRange.value = null;
+}
+
+function getActiveTrack(): MediaStreamTrack | null {
+	const stream = videoRef.value?.srcObject as MediaStream | null;
+	return stream?.getVideoTracks()?.[0] ?? null;
+}
+
+function setupTrackCapabilities() {
+	const track = getActiveTrack();
+	if (!track || typeof track.getCapabilities !== "function") {
+		return;
+	}
+
+	const caps = track.getCapabilities() as MediaTrackCapabilities & {
+		zoom?: { min: number; max: number; step: number };
+	};
+
+	if (caps.zoom) {
+		zoomRange.value = caps.zoom;
+		zoomLevel.value = caps.zoom.min;
+	} else {
+		zoomRange.value = null;
+	}
+}
+
+async function applyZoom(val: number) {
+	const track = getActiveTrack();
+	if (!track) {
+		return;
+	}
+	try {
+		await track.applyConstraints({
+			advanced: [{zoom: val}] as unknown as MediaTrackConstraintSet[],
+		});
+	} catch (e) {
+		console.warn("Zoom constraint failed:", e);
+	}
+}
+
+async function triggerFocus() {
+	const track = getActiveTrack();
+	if (!track) {
+		return;
+	}
+	try {
+		await track.applyConstraints({
+			advanced: [{focusMode: "single-shot"}] as unknown as MediaTrackConstraintSet[],
+		});
+		setTimeout(() => {
+			track.applyConstraints({
+				advanced: [{focusMode: "continuous"}] as unknown as MediaTrackConstraintSet[],
+			}).catch(() => {});
+		}, 400);
+	} catch {
+		// Ignore on browsers/cameras that don't support manual focus triggers
+	}
+}
+
+async function loadDevices() {
+	try {
+		const devices = await BrowserMultiFormatReader.listVideoInputDevices();
+		videoDevices.value = devices.map((d, idx) => ({
+			deviceId: d.deviceId,
+			label: d.label || `Camera ${idx + 1}`,
+		}));
+
+		if (videoDevices.value.length > 0) {
+			const savedExists = videoDevices.value.some((d) => d.deviceId === selectedDeviceId.value);
+			if (!savedExists) {
+				// Multi-lens phones often expose ultra-wide/macro cameras alongside
+				// the main rear camera; prefer a rear camera not labeled ultra-wide/macro.
+				const backCameras = videoDevices.value.filter((d) =>
+					/back|rear|environment/i.test(d.label)
+				);
+				const primaryBack =
+					backCameras.find((d) => !/ultra|wide|0\.5|0\.6|macro|depth|tele/i.test(d.label)) ||
+					backCameras[0] ||
+					videoDevices.value[videoDevices.value.length - 1];
+
+				selectedDeviceId.value = primaryBack.deviceId;
+			}
+		}
+	} catch (e) {
+		console.warn("Could not enumerate cameras:", e);
+	}
+}
+
+async function startScanner() {
+	if (!videoRef.value) {
+		return;
+	}
+	stopScanner();
+
+	const baseVideoConstraints: MediaTrackConstraints = {
+		// Ask for a bigger frame than the getUserMedia default
+		// (often 640x480) - EAN-13's narrow bars need more
+		// pixels to resolve cleanly. "ideal" so it's just a
+		// preference, not a hard requirement.
+		width: {ideal: 1920},
+		height: {ideal: 1080},
+		// Best-effort only: unsupported "advanced" constraints
+		// are ignored per spec rather than rejected, so this is
+		// safe on browsers (like iOS Safari/Chrome) that don't
+		// support focusMode.
+		advanced: [{focusMode: "continuous"}] as unknown as MediaTrackConstraintSet[],
+	};
+
+	const videoConstraints: MediaTrackConstraints = selectedDeviceId.value
+		? {...baseVideoConstraints, deviceId: {exact: selectedDeviceId.value}}
+		: {...baseVideoConstraints, facingMode: "environment"};
+
+	controls = await codeReader.decodeFromConstraints(
+		{video: videoConstraints},
+		videoRef.value,
+		(result, error) => {
+			if (result) {
+				emit("value", result.getText());
+				dialog.value = false;
+				stopScanner();
+				return;
+			}
+			// NotFoundException/ChecksumException/FormatException just mean no
+			// valid barcode was found in this particular frame, which zxing
+			// throws on almost every frame during normal scanning. Anything
+			// else is a real decoding problem worth surfacing.
+			const isExpectedMiss = error instanceof NotFoundException
+				|| error instanceof ChecksumException
+				|| error instanceof FormatException;
+			if (error && !isExpectedMiss) {
+				console.warn("Barcode scan error:", error);
+			}
+		}
+	);
+
+	// Re-fetch labels after permission is granted if they were initially blank
+	if (videoDevices.value.some((d) => !d.label || d.label.startsWith("Camera "))) {
+		await loadDevices();
+	}
+
+	setupTrackCapabilities();
+}
+
+async function restartWithSelectedCamera() {
+	if (selectedDeviceId.value) {
+		localStorage.setItem(STORAGE_KEY, selectedDeviceId.value);
+	}
+	try {
+		await startScanner();
+	} catch (err) {
+		console.error("Camera switch error:", err);
+		errorMessage.value = t(AppLabels.BARCODE_SCANNER_CAMERA_ERROR);
+	}
+}
+
+function cycleCamera() {
+	if (videoDevices.value.length < 2) {
+		return;
+	}
+	const nextIdx = (currentDeviceIndex.value + 1) % videoDevices.value.length;
+	selectedDeviceId.value = videoDevices.value[nextIdx].deviceId;
+	restartWithSelectedCamera();
 }
 
 watch(dialog, async (val) => {
@@ -103,43 +316,8 @@ watch(dialog, async (val) => {
 		}
 
 		try {
-			controls = await codeReader.decodeFromConstraints(
-				{
-					video: {
-						facingMode: "environment",
-						// Ask for a bigger frame than the getUserMedia default
-						// (often 640x480) - EAN-13's narrow bars need more
-						// pixels to resolve cleanly. "ideal" so it's just a
-						// preference, not a hard requirement.
-						width: {ideal: 1920},
-						height: {ideal: 1080},
-						// Best-effort only: unsupported "advanced" constraints
-						// are ignored per spec rather than rejected, so this is
-						// safe on browsers (like iOS Safari/Chrome) that don't
-						// support focusMode.
-						advanced: [{focusMode: "continuous"}] as unknown as MediaTrackConstraintSet[],
-					},
-				},
-				videoRef.value,
-				(result, error) => {
-					if (result) {
-						emit("value", result.getText());
-						dialog.value = false;
-						stopScanner();
-						return;
-					}
-					// NotFoundException/ChecksumException/FormatException just mean no
-					// valid barcode was found in this particular frame, which zxing
-					// throws on almost every frame during normal scanning. Anything
-					// else is a real decoding problem worth surfacing.
-					const isExpectedMiss = error instanceof NotFoundException
-						|| error instanceof ChecksumException
-						|| error instanceof FormatException;
-					if (error && !isExpectedMiss) {
-						console.warn("Barcode scan error:", error);
-					}
-				}
-			);
+			await loadDevices();
+			await startScanner();
 		} catch (err) {
 			console.error("Camera start error:", err);
 			errorMessage.value = t(AppLabels.BARCODE_SCANNER_CAMERA_ERROR);
@@ -151,6 +329,10 @@ watch(dialog, async (val) => {
 </script>
 
 <style scoped lang="scss">
+.video-wrapper {
+	cursor: pointer;
+}
+
 .barcode-reader {
 	width: 100%;
 	height: 250px;
