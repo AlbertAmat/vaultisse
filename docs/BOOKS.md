@@ -274,7 +274,7 @@ unavailable" without fetching the file.
 ## Search, counters, and filters
 
 - **`GET /book/search`** - paginated (50/page), filterable by free-text
-  `query` (matches name or ISBN), `category_id` (one or more), a date range,
+  `query` (matches name, ISBN, author name or a copy's stock code), `category_id` (one or more), a date range,
   and `sort` (`SortType`: `NAME_ASC` default, `NAME_DESC`, `DATE_NEWEST`,
   `DATE_OLDEST`, `AUTHOR_LAST_NAME_ASC` / `AUTHOR_LAST_NAME_DESC`,
   `PUBLISHED_NEWEST` / `PUBLISHED_OLDEST`, `PUBLISHER_ASC` / `PUBLISHER_DESC`,

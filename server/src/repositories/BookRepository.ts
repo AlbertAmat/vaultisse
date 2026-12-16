@@ -69,11 +69,14 @@ export class BookRepository {
             // clause escapes the `books.vault_id = $1` condition above, leaking
             // every vault's books whose ISBN happens to match (security audit #1).
             // Author names are matched through EXISTS (not the outer join) so the
-            // aggregated author list of a matching book stays complete.
+            // aggregated author list of a matching book stays complete. Copy
+            // (stock) codes use EXISTS too, so a book with several copies is one row.
             const pattern = `$${params.push(`%${filter.query.toLocaleLowerCase()}%`)}`;
             conditions.push(`(LOWER(books.name) ILIKE ${pattern} OR LOWER(books.isbn) ILIKE ${pattern} OR EXISTS (
                 SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id
-                WHERE ba.book_id = books.id AND LOWER(a.name) ILIKE ${pattern}))`);
+                WHERE ba.book_id = books.id AND LOWER(a.name) ILIKE ${pattern}) OR EXISTS (
+                SELECT 1 FROM book_stocks bs
+                WHERE bs.book_id = books.id AND bs.vault_id = $1 AND bs.code ILIKE ${pattern}))`);
         }
 
         if (filter.categoryId && filter.categoryId.length > 0) {

@@ -257,6 +257,20 @@ describe("GET /book/search", () => {
         expect(res.body.books.some((b: any) => b.name === "The Great Gatsby")).toBe(true);
     });
 
+    it("finds a book by a copy's (partial, case-insensitive) stock code", async () => {
+        const bookId = (await user.agent.post("/api/rest/book").field("name", "Stock Code Book")).body;
+        const locationId = (await user.agent.post("/api/rest/location").send({name: "Stock Code Shelf"})).body.id;
+        const {code} = (await user.agent.post(`/api/rest/book/${bookId}/stock`).send({status: 0, location_id: locationId})).body;
+
+        const res = await user.agent.get("/api/rest/book/search").query({query: code.slice(1).toLowerCase()});
+        expect(res.status).toBe(200);
+        expect(res.body.books.map((b: any) => b.id)).toEqual([bookId]);
+
+        const otherUser = await createAuthenticatedUser(app);
+        const otherRes = await otherUser.agent.get("/api/rest/book/search").query({query: code});
+        expect(otherRes.body.books).toEqual([]);
+    });
+
     it("only returns the caller's own books", async () => {
         const otherUser = await createAuthenticatedUser(app);
         await otherUser.agent.post("/api/rest/book").field("name", "Someone Else's Book");
