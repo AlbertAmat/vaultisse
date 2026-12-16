@@ -1,4 +1,5 @@
 ARG NODE_VERSION=22-alpine
+# Base images come from mirrors: Docker Hub rate-limits CI runners.
 
 # The repo is an npm workspaces monorepo (client, admin, server, packages/*) with a
 # single root lockfile, so every install runs from the repo root and the build
@@ -8,7 +9,7 @@ ARG NODE_VERSION=22-alpine
 # ---------------------------------------------------------------------------
 # 1) Install every workspace's dependencies once (shared by both builds)
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION} AS deps
+FROM public.ecr.aws/docker/library/node:${NODE_VERSION} AS deps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -48,7 +49,7 @@ RUN npm run build -w @vaultisse/server
 # ---------------------------------------------------------------------------
 # 3a) Install production-only server dependencies (no devDependencies, no tsc)
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION} AS server-deps
+FROM public.ecr.aws/docker/library/node:${NODE_VERSION} AS server-deps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -67,7 +68,7 @@ RUN npm ci --omit=dev -w @vaultisse/server \
 # the unrelated `yazi` file manager), and the server shells out to
 # `yaz-client` for the Italian (SBN) metadata lookup.
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION} AS yaz-build
+FROM public.ecr.aws/docker/library/node:${NODE_VERSION} AS yaz-build
 ARG YAZ_VERSION=5.38.0
 RUN apk add --no-cache build-base curl libxml2-dev libxslt-dev icu-dev openssl-dev readline-dev \
     && curl -fsSL "https://ftp.indexdata.com/pub/yaz/yaz-${YAZ_VERSION}.tar.gz" | tar -xz -C /tmp \
@@ -79,7 +80,7 @@ RUN apk add --no-cache build-base curl libxml2-dev libxslt-dev icu-dev openssl-d
 # ---------------------------------------------------------------------------
 # 4) Runtime image: just Node + compiled output, no build toolchain
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION} AS runtime
+FROM public.ecr.aws/docker/library/node:${NODE_VERSION} AS runtime
 ARG APP_VERSION=0.0.0-dev
 
 ENV NODE_ENV=production \

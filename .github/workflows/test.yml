@@ -23,7 +23,8 @@ jobs:
     # it from scratch (databaseSchema.sql) before the suite runs.
     services:
       postgres:
-        image: postgres:18-alpine
+        # A mirror of the official image: Docker Hub rate-limits CI runners.
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_DB: vaultisse_test
           POSTGRES_USER: postgres
