@@ -49,6 +49,23 @@ export default class BookStock {
         },
     ]
 
+    /**
+     * When each copy's label was last printed, by stock code, as recorded after a print in this
+     * session. Shared and reactive so tables showing a copy update without reloading the book.
+     */
+    private static readonly s_printedAt: Ref<Record<string, string>> = ref({});
+
+    /**
+     * Records that these copies' labels were just printed.
+     * @param codes Stock codes.
+     */
+    public static markPrinted(codes: string[]): void {
+        const now = new Date().toISOString();
+        const printed = {...BookStock.s_printedAt.value};
+        codes.forEach((code) => printed[code] = now);
+        BookStock.s_printedAt.value = printed;
+    }
+
     /** The book this stock belongs to (needed to print its name on the barcode label). */
     private readonly m_book: ABook;
 
@@ -76,6 +93,9 @@ export default class BookStock {
     /** Name of the customer or vault member this stock is loaned/booked to, or null if none. */
     private m_customerName: string | null;
 
+    /** ISO date-time the label was last printed as loaded from the server, or null if never. */
+    private readonly m_labelPrintedAt: string | null;
+
     /**
      * @param book Owning book (used to print its name on the barcode label).
      * @param stock Raw stock data from the server.
@@ -92,6 +112,13 @@ export default class BookStock {
         this.m_customerId = ref(stock.customer_id);
         this.m_memberUserId = ref(stock.member_user_id ?? null);
         this.m_customerName = stock.customer_name;
+        this.m_labelPrintedAt = stock.label_printed_at ?? null;
+    }
+
+    /** @returns When this copy's label was last printed, or null if it never was. */
+    public getLabelPrintedAt(): Date | null {
+        const iso = BookStock.s_printedAt.value[this.m_code] ?? this.m_labelPrintedAt;
+        return iso ? new Date(iso) : null;
     }
 
     /** @returns The stock id. */

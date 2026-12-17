@@ -34,6 +34,22 @@
 					</v-chip>
 				</template>
 
+				<template v-slot:item.label_printed_at="{item}">
+					<v-tooltip location="top">
+						<template v-slot:activator="{props: tooltipProps}">
+							<v-icon
+								v-bind="tooltipProps"
+								:icon="item.label_printed_at ? 'mdi-check-circle' : 'mdi-close-circle'"
+								:color="item.label_printed_at ? 'success' : 'error'"
+								size="small"
+							/>
+						</template>
+						{{item.label_printed_at
+							? t(AppLabels.STOCK_LABEL_PRINTED_ON, {date: item.label_printed_at.toLocaleString()})
+							: t(AppLabels.STOCK_LABEL_NOT_PRINTED)}}
+					</v-tooltip>
+				</template>
+
 				<template v-slot:item.actions="{ item }">
 					<v-btn
 						v-if="canLend && item.status === BookStockStatusEnum.AVAILABLE"
@@ -157,6 +173,10 @@ const headers = computed(() => {
 		{title: t(AppLabels.BOOK_STOCK_STATUS), value: 'status'},
 	];
 
+	if (canEditCatalog) {
+		cols.push({title: t(AppLabels.STOCK_LABEL), value: 'label_printed_at', align: 'center'});
+	}
+
 	cols.push({title: t(AppLabels.ACTIONS), value: 'actions', align: 'end'});
 
 	return cols;
@@ -218,6 +238,7 @@ const stocks = computed(() => {
 			location_id: stock.getLocationId(),
 			location_name: stock.getLocationName() || t(AppLabels.NO_LOCATION),
 			status: stock.getStatus(),
+			label_printed_at: stock.getLabelPrintedAt(),
 			status_color: status!.color,
 			// A loaned copy names its borrower, while loans are enabled.
 			status_text: stock.getStatus() === BookStockStatusEnum.BOOKED && applicationService.isLoansEnabled() && stock.getCustomerName()

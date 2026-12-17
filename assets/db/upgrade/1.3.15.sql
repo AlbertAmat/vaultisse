@@ -16,3 +16,24 @@ VALUES ('en', 'PRINT_SCAN_ISBN', 'Scan or type an ISBN to add its unprinted labe
        ('it', 'SNACKBAR_NO_PENDING_LABELS_ISBN', 'Nessuna etichetta non stampata trovata per questo ISBN'),
        ('fr', 'SNACKBAR_NO_PENDING_LABELS_ISBN', 'Aucune étiquette non imprimée trouvée pour cet ISBN'),
        ('de', 'SNACKBAR_NO_PENDING_LABELS_ISBN', 'Keine ungedruckten Etiketten für diese ISBN gefunden');
+
+-- Show whether each copy's label was printed (and when) in the book's stock table.
+INSERT INTO app_labels (language, code, text)
+VALUES ('en', 'STOCK_LABEL', 'Label'),
+       ('ca', 'STOCK_LABEL', 'Etiqueta'),
+       ('es', 'STOCK_LABEL', 'Etiqueta'),
+       ('it', 'STOCK_LABEL', 'Etichetta'),
+       ('fr', 'STOCK_LABEL', 'Étiquette'),
+       ('de', 'STOCK_LABEL', 'Etikett'),
+       ('en', 'STOCK_LABEL_PRINTED_ON', 'Label printed on {date}'),
+       ('ca', 'STOCK_LABEL_PRINTED_ON', 'Etiqueta impresa el {date}'),
+       ('es', 'STOCK_LABEL_PRINTED_ON', 'Etiqueta impresa el {date}'),
+       ('it', 'STOCK_LABEL_PRINTED_ON', 'Etichetta stampata il {date}'),
+       ('fr', 'STOCK_LABEL_PRINTED_ON', 'Étiquette imprimée le {date}'),
+       ('de', 'STOCK_LABEL_PRINTED_ON', 'Etikett gedruckt am {date}'),
+       ('en', 'STOCK_LABEL_NOT_PRINTED', 'Label not printed yet'),
+       ('ca', 'STOCK_LABEL_NOT_PRINTED', 'Etiqueta encara no impresa'),
+       ('es', 'STOCK_LABEL_NOT_PRINTED', 'Etiqueta aún sin imprimir'),
+       ('it', 'STOCK_LABEL_NOT_PRINTED', 'Etichetta non ancora stampata'),
+       ('fr', 'STOCK_LABEL_NOT_PRINTED', 'Étiquette pas encore imprimée'),
+       ('de', 'STOCK_LABEL_NOT_PRINTED', 'Etikett noch nicht gedruckt');
