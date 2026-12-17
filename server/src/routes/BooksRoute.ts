@@ -229,10 +229,12 @@ router.delete('/:id/stock/:stock_id', requireAuth, requireVaultPermission("canEd
  * GET /book/stock-labels/pending
  * --------------------------------
  * Copies of the caller's vault whose label was never printed, at most 200 per call, by book name.
+ * With `?isbn=` (ISBN-10 or 13, hyphens allowed) only that book's copies are listed.
  *
- * Auth: required.
+ * Auth: required. Query: isbn (optional).
  *
  * Example response (200): { "total": 1, "stocks": [{ "code": "abc123", "name": "The Hobbit", "image_url": null }] }
+ * Responses: 400 isbn given but not a valid ISBN.
  */
 router.get('/stock-labels/pending', requireAuth, requireVaultPermission("canEditCatalog"), (req, res) => getBookController().listPendingLabels(req, res));
 

@@ -45,6 +45,48 @@ export class IsbnVerification {
     }
 
     /**
+     * Converts a valid ISBN-10 to its ISBN-13 (978-prefixed) form.
+     * @param isbn10 A valid, normalized ISBN-10.
+     * @returns The equivalent ISBN-13.
+     */
+    public static toIsbn13(isbn10: string): string {
+        const body = `978${isbn10.slice(0, 9)}`;
+        let sum = 0;
+        for (let i = 0; i < 12; i++) {
+            sum += (i % 2 === 0 ? 1 : 3) * parseInt(body[i], 10);
+        }
+        return body + ((10 - (sum % 10)) % 10);
+    }
+
+    /**
+     * Converts a valid ISBN-13 to ISBN-10, when it has one (only 978-prefixed ones do).
+     * @param isbn13 A valid, normalized ISBN-13.
+     * @returns The equivalent ISBN-10, or null for a 979-prefixed ISBN-13.
+     */
+    public static toIsbn10(isbn13: string): string | null {
+        if (!isbn13.startsWith("978")) {
+            return null;
+        }
+        const body = isbn13.slice(3, 12);
+        let sum = 0;
+        for (let i = 0; i < 9; i++) {
+            sum += (10 - i) * parseInt(body[i], 10);
+        }
+        const check = (11 - (sum % 11)) % 11;
+        return body + (check === 10 ? "X" : String(check));
+    }
+
+    /**
+     * Every spelling under which the same book may be stored: the ISBN itself plus its ISBN-10/13 counterpart.
+     * @param isbn A valid, normalized ISBN-10 or ISBN-13.
+     * @returns One or two ISBNs.
+     */
+    public static equivalents(isbn: string): string[] {
+        const other = isbn.length === 10 ? IsbnVerification.toIsbn13(isbn) : IsbnVerification.toIsbn10(isbn);
+        return other ? [isbn, other] : [isbn];
+    }
+
+    /**
      * Strips any characters that aren't valid inside an ISBN (digits and, in an
      * ISBN-10 check digit, a trailing 'X') and validates the checksum. Returns
      * `null` for anything that isn't a well-formed ISBN-10/13, instead of

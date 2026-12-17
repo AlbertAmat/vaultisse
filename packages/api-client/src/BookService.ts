@@ -210,10 +210,11 @@ export class BookService {
 
     /**
      * Copies whose label was never printed.
+     * @param isbn Only the copies of the book with this ISBN (ISBN-10 or 13); all pending copies when omitted.
      * @returns Up to one batch of them, and the total pending.
      */
-    public async getPendingLabels(): Promise<{total: number; stocks: {code: string; name: string; image_url: string | null}[]}> {
-        const {data} = await this.http.get(`/book/stock-labels/pending`);
+    public async getPendingLabels(isbn?: string): Promise<{total: number; stocks: {code: string; name: string; image_url: string | null}[]}> {
+        const {data} = await this.http.get(`/book/stock-labels/pending`, {params: isbn ? {isbn} : undefined});
         return data;
     }
 

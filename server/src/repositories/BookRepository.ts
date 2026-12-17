@@ -870,17 +870,19 @@ export class BookRepository {
      * Lists copies whose label was never printed.
      * @param vaultId Vault id.
      * @param limit Most rows to return.
+     * @param isbns Only the copies of books stored under one of these ISBNs (hyphens and spaces in the stored value are ignored); all copies when omitted.
      * @returns The first copies by book name, and how many are pending in total.
      */
-    public async findUnprintedLabels(vaultId: number, limit: number): Promise<{total: number; stocks: {code: string; name: string; image_url: string | null}[]}> {
+    public async findUnprintedLabels(vaultId: number, limit: number, isbns?: string[]): Promise<{total: number; stocks: {code: string; name: string; image_url: string | null}[]}> {
         const result = await this.db.query(
             `SELECT bs.code, b.name, NULLIF(b.image_url, '') AS image_url, COUNT(*) OVER ()::int AS total
                FROM book_stocks bs
                JOIN books b ON b.id = bs.book_id AND b.vault_id = bs.vault_id
               WHERE bs.vault_id = $1 AND bs.label_printed_at IS NULL
+                AND ($3::text[] IS NULL OR UPPER(REPLACE(REPLACE(b.isbn, '-', ''), ' ', '')) = ANY($3::text[]))
               ORDER BY b.name, bs.code
               LIMIT $2`,
-            [vaultId, limit]
+            [vaultId, limit, isbns ?? null]
         );
         return {
             total: result.rows[0]?.total ?? 0,

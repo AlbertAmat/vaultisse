@@ -622,6 +622,33 @@ describe("book stock lifecycle", () => {
         expect(await pending(owner)).toEqual({total: 0, stocks: []});
     });
 
+    it("lists unprinted labels of one book by ISBN, in any formatting or ISBN-10/13 form", async () => {
+        const owner = await createAuthenticatedUser(app, "Isbn Labeller");
+        // Books go first: with a single location a new book would get a stock of its own right away.
+        const bookIds = [
+            // Stored hyphenated as ISBN-10 (manual entry); the scanner reads the EAN-13 of the same book.
+            (await owner.agent.post("/api/rest/book").field("name", "Scanned Book").field("isbn", "0-306-40615-2")).body,
+            (await owner.agent.post("/api/rest/book").field("name", "Other Book").field("isbn", "9780439023528")).body,
+        ];
+        const locationId = await createLocation(owner.agent, "Shelf");
+        const [hobbit] = await Promise.all(bookIds.map(async (id) =>
+            (await owner.agent.post(`/api/rest/book/${id}/stock`).send({status: 0, location_id: locationId})).body.code));
+        const pending = (isbn: string) => owner.agent.get("/api/rest/book/stock-labels/pending").query({isbn});
+
+        for (const isbn of ["9780306406157", "0306406152", "978-0-306-40615-7"]) {
+            expect((await pending(isbn).expect(200)).body).toEqual({
+                total: 1,
+                stocks: [{code: hobbit, name: "Scanned Book", image_url: null}],
+            });
+        }
+        expect((await pending("9780306406158").expect(400)).text).toMatch(/isbn/i);
+        expect((await pending("9781861972712").expect(200)).body).toEqual({total: 0, stocks: []});
+
+        // Another vault never sees these copies, even with the right ISBN.
+        const intruder = await createAuthenticatedUser(app);
+        expect((await intruder.agent.get("/api/rest/book/stock-labels/pending").query({isbn: "9780306406157"}).expect(200)).body.total).toBe(0);
+    });
+
     it("refuses to add a stock to another user's book (security audit #2)", async () => {
         // Regression test for an IDOR: addBookStock checked that the
         // location/customer belonged to the caller, but never checked the

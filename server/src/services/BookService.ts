@@ -581,10 +581,20 @@ export class BookService {
     /**
      * Lists the next batch of copies whose label was never printed.
      * @param vaultId Vault id.
+     * @param isbn Optional ISBN (any usual formatting, ISBN-10 or 13) to only list that book's copies.
      * @returns Up to one batch of copies, and the total pending.
+     * @throws ValidationError (400) when `isbn` is given but is not a valid ISBN.
      */
-    public async listPendingLabels(vaultId: number) {
-        return new BookRepository(this.pool).findUnprintedLabels(vaultId, BookService.PENDING_LABELS_BATCH);
+    public async listPendingLabels(vaultId: number, isbn?: unknown) {
+        let isbns: string[] | undefined;
+        if (isbn !== undefined) {
+            const normalized = typeof isbn === "string" ? IsbnVerification.normalizeAndValidateIsbn(isbn) : null;
+            if (!normalized) {
+                throw new ValidationError("isbn must be a valid ISBN-10 or ISBN-13");
+            }
+            isbns = IsbnVerification.equivalents(normalized);
+        }
+        return new BookRepository(this.pool).findUnprintedLabels(vaultId, BookService.PENDING_LABELS_BATCH, isbns);
     }
 
     /**
