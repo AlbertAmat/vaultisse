@@ -281,7 +281,7 @@ const model = computed({
 }
 
 .print-queue-list {
-	max-height: min(400px, 45vh);
+	max-height: min(300px, 35vh);
 	overflow-y: auto;
 }
 
