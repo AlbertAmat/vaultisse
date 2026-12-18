@@ -78,6 +78,7 @@ describe("InstallPing", () => {
             mockedAxios.post.mockResolvedValue({status: 200});
             const {ping} = make({}, true);
             ping.start();
+            await jest.advanceTimersByTimeAsync(0);
             expect(mockedAxios.post).toHaveBeenCalledTimes(1);
             await jest.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
             expect(mockedAxios.post).toHaveBeenCalledTimes(2);
