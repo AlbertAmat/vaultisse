@@ -3256,11 +3256,9 @@ CREATE INDEX idx_mail_log_created ON mail_log (created_date DESC);
 -- Instance identity
 -- ============================================================
 
--- A random id generated once per installation (new installs and upgrades alike), to tell instances
--- apart in the future. Never changed afterwards and not editable from the admin portal. Exists
--- whether or not the portal is enabled; the server also recreates it on start if it is missing.
-INSERT INTO app_settings (key, value) VALUES ('INSTANCE_UUID', gen_random_uuid()::text)
-ON CONFLICT (key) DO NOTHING;
+-- The installation's random id (INSTANCE_UUID) is deliberately NOT created here: the server creates it the
+-- first time it starts, and that moment is how it knows this is a new installation (see
+-- SettingsRepository.createInstanceUuidIfMissing). Upgrades from 1.3.9 on already have it (upgrade/1.3.9.sql).
 
 -- ============================================================
 -- Notifications sent to admins (shown in the admin portal)

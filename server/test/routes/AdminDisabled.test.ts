@@ -36,6 +36,11 @@ describe("admin portal switched off", () => {
         const fresh = await new SettingsRepository(pool).ensureInstanceUuid();
         expect(fresh).toMatch(/^[0-9a-f-]{36}$/);
         expect(await new SettingsRepository(pool).ensureInstanceUuid()).toBe(fresh);
+        // Only the call that creates the id reports it as new (that is the "first start" that registers).
+        await pool.query("DELETE FROM app_settings WHERE key = 'INSTANCE_UUID'");
+        const created = await new SettingsRepository(pool).createInstanceUuidIfMissing();
+        expect(created.created).toBe(true);
+        expect(await new SettingsRepository(pool).createInstanceUuidIfMissing()).toEqual({uuid: created.uuid, created: false});
         await pool.query("UPDATE app_settings SET value = $1 WHERE key = 'INSTANCE_UUID'", [id]);
     });
 

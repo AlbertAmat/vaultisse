@@ -41,6 +41,7 @@ import {WebhookService} from "./admin/services/WebhookService";
 import {JobService} from "./admin/services/JobService";
 import {SystemInfoService} from "./admin/services/SystemInfoService";
 import {UpdateChecker} from "./admin/services/UpdateChecker";
+import {TelemetryService} from "./services/TelemetryService";
 import {MailLogRepository} from "./admin/repositories/MailLogRepository";
 import {SettingsRepository} from "./admin/repositories/SettingsRepository";
 import {OidcRepository} from "./repositories/OidcRepository";
@@ -235,6 +236,7 @@ export class AppService {
     private m_jobs!: JobService;
     private m_systemInfo!: SystemInfoService;
     private m_updateChecker!: UpdateChecker;
+    private m_telemetry!: TelemetryService;
 
     /** The admin portal's own HTTP listener; null while the portal is off or not yet started. */
     private m_adminApp: AdminApp | null = null;
@@ -421,6 +423,14 @@ export class AppService {
             () => this.m_adminConfig.enabled && (this.m_settings.get("ADMIN_UPDATE_CHECK") ?? "true") !== "false"
         );
 
+        this.m_telemetry = new TelemetryService({
+            instanceUuid: () => this.m_instanceUuid,
+            version: () => process.env.APP_VERSION || "dev",
+            enabled: () => (this.m_settings.get("TELEMETRY_ENABLED") ?? "true").trim().toLowerCase() !== "false"
+                && !/^(1|true|yes)$/i.test((process.env.DO_NOT_TRACK ?? "").trim()),
+            debug: (message) => this.m_logger.debug(message),
+        });
+
         // The admin portal's log of sent mail (recipient, subject, outcome; never the body).
         if (this.m_adminConfig.enabled) {
             const mailLog = new MailLogRepository(this.m_databasePool);
@@ -456,7 +466,8 @@ export class AppService {
             process.exit(1);
         }
 
-        this.m_instanceUuid = await new SettingsRepository(this.m_databasePool).ensureInstanceUuid();
+        const instance = await new SettingsRepository(this.m_databasePool).createInstanceUuidIfMissing();
+        this.m_instanceUuid = instance.uuid;
 
         if (this.m_adminConfig.enabled) {
             // Portal-managed settings take effect from here on. A bad stored value must not stop the
@@ -495,6 +506,9 @@ export class AppService {
 
         // Log server start
         this.m_logger.info(`Server running on port ${this.m_port};`)
+
+        // Now and every 24 hours; see TelemetryService for what is (and isn't) sent.
+        this.m_telemetry.start(instance.created);
     }
 
     /** Get Express application instance */
@@ -649,6 +663,7 @@ export class AppService {
 
     /** Stops the admin portal's background work and listener (used on shutdown and by the tests). */
     public async stopAdmin(): Promise<void> {
+        this.m_telemetry.stop();
         this.m_blockedIps.stop();
         this.m_notices.stop();
         this.m_notifier.stop();

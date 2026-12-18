@@ -27,16 +27,28 @@ export class SettingsRepository {
     }
 
     /**
-     * The installation's permanent id (`INSTANCE_UUID`), created here when missing - normally the
-     * migration already made it. Concurrent starts end up with the same value.
-     * @returns The id.
+     * The installation's permanent id (`INSTANCE_UUID`), created here when missing. Fresh installs don't get it
+     * from the schema, so the insert that happens here is the first start of a new installation; installs
+     * upgraded from 1.3.9 or later already have it. Concurrent starts end up with the same value, and only one
+     * of them sees `created`.
+     * @returns The id, and whether this call created it.
+     */
+    public async createInstanceUuidIfMissing(): Promise<{uuid: string; created: boolean}> {
+        const inserted = await this.db.query(
+            "INSERT INTO app_settings (key, value) VALUES ('INSTANCE_UUID', gen_random_uuid()::text) ON CONFLICT (key) DO NOTHING RETURNING value"
+        );
+        if (inserted.rows.length > 0) {
+            return {uuid: inserted.rows[0].value, created: true};
+        }
+        const result = await this.db.query("SELECT value FROM app_settings WHERE key = 'INSTANCE_UUID'");
+        return {uuid: result.rows[0].value, created: false};
+    }
+
+    /**
+     * @returns The installation's permanent id (`INSTANCE_UUID`), created when missing.
      */
     public async ensureInstanceUuid(): Promise<string> {
-        await this.db.query(
-            "INSERT INTO app_settings (key, value) VALUES ('INSTANCE_UUID', gen_random_uuid()::text) ON CONFLICT (key) DO NOTHING"
-        );
-        const result = await this.db.query("SELECT value FROM app_settings WHERE key = 'INSTANCE_UUID'");
-        return result.rows[0].value;
+        return (await this.createInstanceUuidIfMissing()).uuid;
     }
 
     /**
