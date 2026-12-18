@@ -5,9 +5,10 @@
  * installation's random id (`INSTANCE_UUID`) and the app version: no address, no library, user or book data.
  * The receiver adds the date itself.
  *
- * "First time" means until a registration was answered with a 2xx status; it is then remembered in the database
- * (`INSTALL_REGISTERED_AT`). An installation that was offline, or met an error, simply tries to register again at
- * the next start or daily tick.
+ * "First time" is the moment the server creates the installation's id, i.e. its first start (the caller says so
+ * in {@link InstallPing.start}). If that registration isn't accepted, it is retried on the daily tick while the
+ * process runs; after that, the pings are all the project hears, so the receiver should treat an unknown id in a
+ * ping as a new installation.
  *
  * Never delays or breaks the server: requests are sent in the background and any failure is only logged at
  * debug level. Skipped for development builds (APP_VERSION unset or not a version number), so tests and local
@@ -30,10 +31,6 @@ export interface InstallPingOptions {
     enabled: () => boolean;
     /** @returns The base address; `/register` and `/ping` are added to it. */
     url: () => string;
-    /** @returns Whether this installation was already registered. */
-    isRegistered: () => Promise<boolean>;
-    /** Remembers that this installation was registered. */
-    markRegistered: () => Promise<void>;
     /** Receives a one-line debug message; the ping has nothing else to report. */
     debug: (message: string) => void;
 }
@@ -44,6 +41,7 @@ export type PingKind = "register" | "ping";
 /** Best-effort "this installation exists" messages: a registration once, then a ping at start and daily. */
 export class InstallPing {
     private timer: NodeJS.Timeout | null = null;
+    private registerPending = false;
 
     public constructor(private readonly options: InstallPingOptions) {
     }
@@ -51,9 +49,11 @@ export class InstallPing {
     /**
      * Sends now and then every 24 hours. The switch is read on every tick, so turning it off in the admin
      * panel stops the messages without a restart. The timer never keeps the process alive.
+     * @param isNewInstallation True when this start created the installation's id: the first message is then a registration.
      */
-    public start(): void {
+    public start(isNewInstallation: boolean): void {
         this.stop();
+        this.registerPending = isNewInstallation;
         void this.send();
         this.timer = setInterval(() => void this.send(), INTERVAL_MS);
         this.timer.unref();
@@ -68,11 +68,11 @@ export class InstallPing {
     }
 
     /**
-     * Registers the installation if that never succeeded, otherwise pings. Never throws.
+     * Registers the installation if this start created it and that wasn't accepted yet, otherwise pings. Never throws.
      * @returns What was sent, or null when nothing was (switched off, development build, no id, request failed).
      */
     public async send(): Promise<PingKind | null> {
-        const {instanceUuid, version, enabled, url, isRegistered, markRegistered, debug} = this.options;
+        const {instanceUuid, version, enabled, url, debug} = this.options;
         try {
             if (!enabled() || !/\d+\.\d+\.\d+/.test(version())) {
                 return null;
@@ -81,7 +81,7 @@ export class InstallPing {
             if (!id) {
                 return null;
             }
-            const kind: PingKind = (await isRegistered()) ? "ping" : "register";
+            const kind: PingKind = this.registerPending ? "register" : "ping";
             const res = await axios.post(`${url().replace(/\/+$/, "")}/${kind}`, {instanceUuid: id, version: version()}, {
                 timeout: TIMEOUT_MS,
                 headers: {"User-Agent": "vaultisse-install-ping"},
@@ -92,7 +92,7 @@ export class InstallPing {
                 return null;
             }
             if (kind === "register") {
-                await markRegistered();
+                this.registerPending = false;
             }
             return kind;
         } catch (error) {

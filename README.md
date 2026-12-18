@@ -392,7 +392,7 @@ with a comment. In short:
 
 ### Installation count
 
-The first time the server runs it registers itself with the Vaultisse project (`/v1/register`); after that, when it starts and then every 24 hours, it sends a ping (`/v1/ping`). Each request contains only the installation's random id
+The first time the server ever starts on a new installation it registers itself with the Vaultisse project (`/v1/register`); after that, when it starts and then every 24 hours, it sends a ping (`/v1/ping`). Each request contains only the installation's random id
 (the `INSTANCE_UUID` shown on the admin System page) and the app version. No address, user or book data is sent, and nothing is
 sent for development builds. The project uses it to count installations. Set `INSTALL_PING=false` (or switch it off
 in the admin panel, Settings > Admin portal) to send nothing. `INSTALL_PING_URL` changes the base address it is sent to (default `https://api.vaultisse.com/v1`).

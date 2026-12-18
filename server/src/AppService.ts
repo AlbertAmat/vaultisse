@@ -428,8 +428,6 @@ export class AppService {
             version: () => process.env.APP_VERSION || "dev",
             enabled: () => (this.m_settings.get("INSTALL_PING") ?? "true").trim().toLowerCase() !== "false",
             url: () => this.m_settings.get("INSTALL_PING_URL")?.trim() || DEFAULT_PING_URL,
-            isRegistered: async () => (await new SettingsRepository(this.m_databasePool).getPlain("INSTALL_REGISTERED_AT")) !== null,
-            markRegistered: () => new SettingsRepository(this.m_databasePool).putPlain("INSTALL_REGISTERED_AT", new Date().toISOString()),
             debug: (message) => this.m_logger.debug(message),
         });
 
@@ -468,7 +466,8 @@ export class AppService {
             process.exit(1);
         }
 
-        this.m_instanceUuid = await new SettingsRepository(this.m_databasePool).ensureInstanceUuid();
+        const instance = await new SettingsRepository(this.m_databasePool).createInstanceUuidIfMissing();
+        this.m_instanceUuid = instance.uuid;
 
         if (this.m_adminConfig.enabled) {
             // Portal-managed settings take effect from here on. A bad stored value must not stop the
@@ -509,7 +508,7 @@ export class AppService {
         this.m_logger.info(`Server running on port ${this.m_port};`)
 
         // Now and every 24 hours; see InstallPing for what is (and isn't) sent.
-        this.m_installPing.start();
+        this.m_installPing.start(instance.created);
     }
 
     /** Get Express application instance */
