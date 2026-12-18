@@ -1,7 +1,7 @@
 /**
  * Tells the Vaultisse project that an installation exists, so the number of installations in the world can be
  * counted. Once per server start, a single POST carries the installation's random id (`INSTANCE_UUID`) and
- * nothing else: no version, no address, no library, user or book data. The receiver adds the date itself.
+ * the app version, nothing else: no address, no library, user or book data. The receiver adds the date itself.
  *
  * Never delays or breaks the server: the request is sent in the background and any failure is only logged at
  * debug level. Skipped for development builds (APP_VERSION unset or not a version number), so tests and local
@@ -10,7 +10,7 @@
 import axios from "axios";
 
 /** Where the ping goes unless INSTALL_PING_URL says otherwise (self-hosters can point it at their own collector). */
-export const DEFAULT_PING_URL = "https://vaultisse.com/api/ping";
+export const DEFAULT_PING_URL = "https://trk.vaultisse.com/ping";
 
 const TIMEOUT_MS = 8000;
 
@@ -48,7 +48,7 @@ export class InstallPing {
         if (!id) {
             return false;
         }
-        axios.post(url(), {instanceUuid: id}, {
+        axios.post(url(), {instanceUuid: id, version: version()}, {
             timeout: TIMEOUT_MS,
             headers: {"User-Agent": "vaultisse-install-ping"},
             validateStatus: () => true,

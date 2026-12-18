@@ -393,7 +393,7 @@ with a comment. In short:
 ### Installation count
 
 When the server starts it sends one request to the Vaultisse project containing only the installation's random id
-(the `INSTANCE_UUID` shown on the admin System page). No version, address, user or book data is sent, and nothing is
+(the `INSTANCE_UUID` shown on the admin System page) and the app version. No address, user or book data is sent, and nothing is
 sent for development builds. The project uses it to count installations. Set `INSTALL_PING=false` (or switch it off
 in the admin panel, Settings > Admin portal) to send nothing. `INSTALL_PING_URL` changes where it is sent.
 

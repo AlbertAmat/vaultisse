@@ -20,12 +20,12 @@ function make(overrides: Partial<InstallPingOptions> = {}) {
 describe("InstallPing", () => {
     beforeEach(() => mockedAxios.post.mockReset());
 
-    it("posts the instance id and nothing else", () => {
+    it("posts the instance id and the version, nothing else", () => {
         mockedAxios.post.mockResolvedValue({status: 200});
         expect(make().ping.send()).toBe(true);
         expect(mockedAxios.post).toHaveBeenCalledTimes(1);
         expect(mockedAxios.post.mock.calls[0][0]).toBe("https://example.test/ping");
-        expect(mockedAxios.post.mock.calls[0][1]).toEqual({instanceUuid: "11111111-2222-3333-4444-555555555555"});
+        expect(mockedAxios.post.mock.calls[0][1]).toEqual({instanceUuid: "11111111-2222-3333-4444-555555555555", version: "1.3.15"});
     });
 
     it("sends nothing when switched off, for a development build, or without an id", () => {
