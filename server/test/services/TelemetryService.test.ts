@@ -1,5 +1,5 @@
 import axios from "axios";
-import {TelemetryService, TelemetryOptions} from "../../src/services/TelemetryService";
+import {TELEMETRY_BASE_URL, TelemetryService, TelemetryOptions} from "../../src/services/TelemetryService";
 
 jest.mock("axios");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -12,7 +12,6 @@ function make(overrides: Partial<TelemetryOptions> = {}) {
         instanceUuid: () => ID,
         version: () => "1.3.15",
         enabled: () => true,
-        url: () => "https://example.test/v1/",
         debug,
         ...overrides,
     });
@@ -20,6 +19,10 @@ function make(overrides: Partial<TelemetryOptions> = {}) {
 }
 
 describe("TelemetryService", () => {
+    it("always talks to the project's own API", () => {
+        expect(TELEMETRY_BASE_URL).toBe("https://api.vaultisse.com/v1");
+    });
+
     beforeEach(() => mockedAxios.post.mockReset());
 
     it("registers a new installation, sending the id and the version only, then pings", async () => {
@@ -29,9 +32,9 @@ describe("TelemetryService", () => {
         await new Promise((resolve) => setImmediate(resolve));
         // start() already sent the registration; the explicit send() is the next message.
         await ping.send();
-        expect(mockedAxios.post.mock.calls[0][0]).toBe("https://example.test/v1/register");
+        expect(mockedAxios.post.mock.calls[0][0]).toBe(`${TELEMETRY_BASE_URL}/register`);
         expect(mockedAxios.post.mock.calls[0][1]).toEqual({instanceUuid: ID, version: "1.3.15"});
-        expect(mockedAxios.post.mock.calls[1][0]).toBe("https://example.test/v1/ping");
+        expect(mockedAxios.post.mock.calls[1][0]).toBe(`${TELEMETRY_BASE_URL}/ping`);
         expect(mockedAxios.post.mock.calls[1][1]).toEqual({instanceUuid: ID, version: "1.3.15"});
         ping.stop();
     });
@@ -42,7 +45,7 @@ describe("TelemetryService", () => {
         ping.start(false);
         await new Promise((resolve) => setImmediate(resolve));
         await ping.send();
-        expect(mockedAxios.post.mock.calls.map((call) => call[0])).toEqual(["https://example.test/v1/ping", "https://example.test/v1/ping"]);
+        expect(mockedAxios.post.mock.calls.map((call) => call[0])).toEqual([`${TELEMETRY_BASE_URL}/ping`, `${TELEMETRY_BASE_URL}/ping`]);
         ping.stop();
     });
 

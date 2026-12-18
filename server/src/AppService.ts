@@ -41,7 +41,7 @@ import {WebhookService} from "./admin/services/WebhookService";
 import {JobService} from "./admin/services/JobService";
 import {SystemInfoService} from "./admin/services/SystemInfoService";
 import {UpdateChecker} from "./admin/services/UpdateChecker";
-import {DEFAULT_TELEMETRY_URL, TelemetryService} from "./services/TelemetryService";
+import {TelemetryService} from "./services/TelemetryService";
 import {MailLogRepository} from "./admin/repositories/MailLogRepository";
 import {SettingsRepository} from "./admin/repositories/SettingsRepository";
 import {OidcRepository} from "./repositories/OidcRepository";
@@ -428,7 +428,6 @@ export class AppService {
             version: () => process.env.APP_VERSION || "dev",
             enabled: () => (this.m_settings.get("TELEMETRY_ENABLED") ?? "true").trim().toLowerCase() !== "false"
                 && !/^(1|true|yes)$/i.test((process.env.DO_NOT_TRACK ?? "").trim()),
-            url: () => this.m_settings.get("TELEMETRY_URL")?.trim() || DEFAULT_TELEMETRY_URL,
             debug: (message) => this.m_logger.debug(message),
         });
 

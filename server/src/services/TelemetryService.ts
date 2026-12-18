@@ -17,8 +17,8 @@
  */
 import axios from "axios";
 
-/** Base address of the project's API unless TELEMETRY_URL says otherwise (self-hosters can point it at their own collector). */
-export const DEFAULT_TELEMETRY_URL = "https://api.vaultisse.com/v1";
+/** Base address of the project's API. Fixed in the code on purpose: it can't be redirected by configuration. */
+export const TELEMETRY_BASE_URL = "https://api.vaultisse.com/v1";
 
 const TIMEOUT_MS = 8000;
 const INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -30,8 +30,6 @@ export interface TelemetryOptions {
     version: () => string;
     /** @returns Whether sending is allowed (TELEMETRY_ENABLED is not "false" and DO_NOT_TRACK is not set). */
     enabled: () => boolean;
-    /** @returns The base address; `/register` and `/ping` are added to it. */
-    url: () => string;
     /** Receives a one-line debug message; the ping has nothing else to report. */
     debug: (message: string) => void;
 }
@@ -73,7 +71,7 @@ export class TelemetryService {
      * @returns What was sent, or null when nothing was (switched off, development build, no id, request failed).
      */
     public async send(): Promise<PingKind | null> {
-        const {instanceUuid, version, enabled, url, debug} = this.options;
+        const {instanceUuid, version, enabled, debug} = this.options;
         try {
             if (!enabled() || !/\d+\.\d+\.\d+/.test(version())) {
                 return null;
@@ -83,7 +81,7 @@ export class TelemetryService {
                 return null;
             }
             const kind: PingKind = this.registerPending ? "register" : "ping";
-            const res = await axios.post(`${url().replace(/\/+$/, "")}/${kind}`, {instanceUuid: id, version: version()}, {
+            const res = await axios.post(`${TELEMETRY_BASE_URL}/${kind}`, {instanceUuid: id, version: version()}, {
                 timeout: TIMEOUT_MS,
                 headers: {"User-Agent": "vaultisse-telemetry"},
                 validateStatus: () => true,
