@@ -387,15 +387,15 @@ with a comment. In short:
 | Upload limits | `MAX_EBOOK_FILE_SIZE_MB`, `MAX_IMPORT_FILE_SIZE_MB` |
 | Inactive accounts | `ACCOUNT_INACTIVITY_DAYS`, `ACCOUNT_DELETION_NOTICE_DAYS` |
 | Running behind a proxy / over HTTP | `TRUST_PROXY`, `ALLOW_HTTP` |
-| Installation count (see below) | `INSTALL_PING`, `INSTALL_PING_URL` |
+| Telemetry (see below) | `TELEMETRY_ENABLED`, `TELEMETRY_URL` |
 | Admin panel | `ADMIN_ENABLED`, `ADMIN_PORT`, `ADMIN_URL`, `ADMIN_ALLOWED_IPS`, `SETTINGS_ENCRYPTION_KEY` |
 
-### Installation count
+### Telemetry
 
 The first time the server ever starts on a new installation it registers itself with the Vaultisse project (`/v1/register`); after that, when it starts and then every 24 hours, it sends a ping (`/v1/ping`). Each request contains only the installation's random id
 (the `INSTANCE_UUID` shown on the admin System page) and the app version. No address, user or book data is sent, and nothing is
-sent for development builds. The project uses it to count installations. Set `INSTALL_PING=false` (or switch it off
-in the admin panel, Settings > Admin portal) to send nothing. `INSTALL_PING_URL` changes the base address it is sent to (default `https://api.vaultisse.com/v1`).
+sent for development builds. The project uses it to count installations. On by default. Set `TELEMETRY_ENABLED=false` (or the standard `DO_NOT_TRACK=1`, or switch it off
+in the admin panel, Settings > Admin portal) to send nothing. `TELEMETRY_URL` changes the base address it is sent to (default `https://api.vaultisse.com/v1`).
 
 ### Which one wins
 

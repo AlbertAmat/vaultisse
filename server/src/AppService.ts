@@ -41,7 +41,7 @@ import {WebhookService} from "./admin/services/WebhookService";
 import {JobService} from "./admin/services/JobService";
 import {SystemInfoService} from "./admin/services/SystemInfoService";
 import {UpdateChecker} from "./admin/services/UpdateChecker";
-import {DEFAULT_PING_URL, InstallPing} from "./services/InstallPing";
+import {DEFAULT_TELEMETRY_URL, TelemetryService} from "./services/TelemetryService";
 import {MailLogRepository} from "./admin/repositories/MailLogRepository";
 import {SettingsRepository} from "./admin/repositories/SettingsRepository";
 import {OidcRepository} from "./repositories/OidcRepository";
@@ -236,7 +236,7 @@ export class AppService {
     private m_jobs!: JobService;
     private m_systemInfo!: SystemInfoService;
     private m_updateChecker!: UpdateChecker;
-    private m_installPing!: InstallPing;
+    private m_telemetry!: TelemetryService;
 
     /** The admin portal's own HTTP listener; null while the portal is off or not yet started. */
     private m_adminApp: AdminApp | null = null;
@@ -423,11 +423,12 @@ export class AppService {
             () => this.m_adminConfig.enabled && (this.m_settings.get("ADMIN_UPDATE_CHECK") ?? "true") !== "false"
         );
 
-        this.m_installPing = new InstallPing({
+        this.m_telemetry = new TelemetryService({
             instanceUuid: () => this.m_instanceUuid,
             version: () => process.env.APP_VERSION || "dev",
-            enabled: () => (this.m_settings.get("INSTALL_PING") ?? "true").trim().toLowerCase() !== "false",
-            url: () => this.m_settings.get("INSTALL_PING_URL")?.trim() || DEFAULT_PING_URL,
+            enabled: () => (this.m_settings.get("TELEMETRY_ENABLED") ?? "true").trim().toLowerCase() !== "false"
+                && !/^(1|true|yes)$/i.test((process.env.DO_NOT_TRACK ?? "").trim()),
+            url: () => this.m_settings.get("TELEMETRY_URL")?.trim() || DEFAULT_TELEMETRY_URL,
             debug: (message) => this.m_logger.debug(message),
         });
 
@@ -507,8 +508,8 @@ export class AppService {
         // Log server start
         this.m_logger.info(`Server running on port ${this.m_port};`)
 
-        // Now and every 24 hours; see InstallPing for what is (and isn't) sent.
-        this.m_installPing.start(instance.created);
+        // Now and every 24 hours; see TelemetryService for what is (and isn't) sent.
+        this.m_telemetry.start(instance.created);
     }
 
     /** Get Express application instance */
@@ -663,7 +664,7 @@ export class AppService {
 
     /** Stops the admin portal's background work and listener (used on shutdown and by the tests). */
     public async stopAdmin(): Promise<void> {
-        this.m_installPing.stop();
+        this.m_telemetry.stop();
         this.m_blockedIps.stop();
         this.m_notices.stop();
         this.m_notifier.stop();

@@ -1,33 +1,34 @@
 /**
- * Tells the Vaultisse project that an installation exists, so the number of installations in the world can be
+ * Anonymous telemetry: tells the Vaultisse project that an installation exists, so the number of installations in the world can be
  * counted. The first time, a POST to `<base>/register` announces the installation; after that, at every server
  * start and then every 24 hours, a POST to `<base>/ping` says it is still there. Both carry only the
  * installation's random id (`INSTANCE_UUID`) and the app version: no address, no library, user or book data.
  * The receiver adds the date itself.
  *
  * "First time" is the moment the server creates the installation's id, i.e. its first start (the caller says so
- * in {@link InstallPing.start}). If that registration isn't accepted, it is retried on the daily tick while the
+ * in {@link TelemetryService.start}). If that registration isn't accepted, it is retried on the daily tick while the
  * process runs; after that, the pings are all the project hears, so the receiver should treat an unknown id in a
  * ping as a new installation.
  *
  * Never delays or breaks the server: requests are sent in the background and any failure is only logged at
  * debug level. Skipped for development builds (APP_VERSION unset or not a version number), so tests and local
- * work are not counted. Can be switched off with INSTALL_PING=false, from the environment or the admin portal.
+ * work are not counted. On by default; switched off with TELEMETRY_ENABLED=false (environment or admin portal), or the standard
+ * DO_NOT_TRACK=1.
  */
 import axios from "axios";
 
-/** Base address of the project's API unless INSTALL_PING_URL says otherwise (self-hosters can point it at their own collector). */
-export const DEFAULT_PING_URL = "https://api.vaultisse.com/v1";
+/** Base address of the project's API unless TELEMETRY_URL says otherwise (self-hosters can point it at their own collector). */
+export const DEFAULT_TELEMETRY_URL = "https://api.vaultisse.com/v1";
 
 const TIMEOUT_MS = 8000;
 const INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-export interface InstallPingOptions {
+export interface TelemetryOptions {
     /** @returns The installation's id (INSTANCE_UUID). */
     instanceUuid: () => string;
     /** @returns The running version (APP_VERSION, "dev" for a development build). */
     version: () => string;
-    /** @returns Whether pinging is allowed (INSTALL_PING is not "false"). */
+    /** @returns Whether sending is allowed (TELEMETRY_ENABLED is not "false" and DO_NOT_TRACK is not set). */
     enabled: () => boolean;
     /** @returns The base address; `/register` and `/ping` are added to it. */
     url: () => string;
@@ -35,15 +36,15 @@ export interface InstallPingOptions {
     debug: (message: string) => void;
 }
 
-/** What {@link InstallPing.send} did. */
+/** What {@link TelemetryService.send} did. */
 export type PingKind = "register" | "ping";
 
 /** Best-effort "this installation exists" messages: a registration once, then a ping at start and daily. */
-export class InstallPing {
+export class TelemetryService {
     private timer: NodeJS.Timeout | null = null;
     private registerPending = false;
 
-    public constructor(private readonly options: InstallPingOptions) {
+    public constructor(private readonly options: TelemetryOptions) {
     }
 
     /**
@@ -84,10 +85,10 @@ export class InstallPing {
             const kind: PingKind = this.registerPending ? "register" : "ping";
             const res = await axios.post(`${url().replace(/\/+$/, "")}/${kind}`, {instanceUuid: id, version: version()}, {
                 timeout: TIMEOUT_MS,
-                headers: {"User-Agent": "vaultisse-install-ping"},
+                headers: {"User-Agent": "vaultisse-telemetry"},
                 validateStatus: () => true,
             });
-            debug(`Installation ${kind} answered with HTTP ${res.status}.`);
+            debug(`Telemetry ${kind} answered with HTTP ${res.status}.`);
             if (res.status < 200 || res.status >= 300) {
                 return null;
             }
@@ -96,7 +97,7 @@ export class InstallPing {
             }
             return kind;
         } catch (error) {
-            debug(`Installation ping failed: ${error instanceof Error ? error.message : String(error)}`);
+            debug(`Telemetry failed: ${error instanceof Error ? error.message : String(error)}`);
             return null;
         }
     }

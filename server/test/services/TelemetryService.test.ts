@@ -1,14 +1,14 @@
 import axios from "axios";
-import {InstallPing, InstallPingOptions} from "../../src/services/InstallPing";
+import {TelemetryService, TelemetryOptions} from "../../src/services/TelemetryService";
 
 jest.mock("axios");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const ID = "11111111-2222-3333-4444-555555555555";
 
-function make(overrides: Partial<InstallPingOptions> = {}) {
+function make(overrides: Partial<TelemetryOptions> = {}) {
     const debug = jest.fn();
-    const ping = new InstallPing({
+    const ping = new TelemetryService({
         instanceUuid: () => ID,
         version: () => "1.3.15",
         enabled: () => true,
@@ -19,7 +19,7 @@ function make(overrides: Partial<InstallPingOptions> = {}) {
     return {ping, debug};
 }
 
-describe("InstallPing", () => {
+describe("TelemetryService", () => {
     beforeEach(() => mockedAxios.post.mockReset());
 
     it("registers a new installation, sending the id and the version only, then pings", async () => {
