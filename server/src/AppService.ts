@@ -428,6 +428,8 @@ export class AppService {
             version: () => process.env.APP_VERSION || "dev",
             enabled: () => (this.m_settings.get("INSTALL_PING") ?? "true").trim().toLowerCase() !== "false",
             url: () => this.m_settings.get("INSTALL_PING_URL")?.trim() || DEFAULT_PING_URL,
+            isRegistered: async () => (await new SettingsRepository(this.m_databasePool).getPlain("INSTALL_REGISTERED_AT")) !== null,
+            markRegistered: () => new SettingsRepository(this.m_databasePool).putPlain("INSTALL_REGISTERED_AT", new Date().toISOString()),
             debug: (message) => this.m_logger.debug(message),
         });
 
