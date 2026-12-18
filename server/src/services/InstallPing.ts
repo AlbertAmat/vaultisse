@@ -1,6 +1,6 @@
 /**
  * Tells the Vaultisse project that an installation exists, so the number of installations in the world can be
- * counted. Once per server start, a single POST carries the installation's random id (`INSTANCE_UUID`) and
+ * counted. At server start and then every 24 hours, a single POST carries the installation's random id (`INSTANCE_UUID`) and
  * the app version, nothing else: no address, no library, user or book data. The receiver adds the date itself.
  *
  * Never delays or breaks the server: the request is sent in the background and any failure is only logged at
@@ -13,6 +13,7 @@ import axios from "axios";
 export const DEFAULT_PING_URL = "https://trk.vaultisse.com/ping";
 
 const TIMEOUT_MS = 8000;
+const INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export interface InstallPingOptions {
     /** @returns The installation's id (INSTANCE_UUID). */
@@ -27,9 +28,30 @@ export interface InstallPingOptions {
     debug: (message: string) => void;
 }
 
-/** One-shot, best-effort "this installation exists" ping. */
+/** Best-effort "this installation exists" ping, at start and then daily. */
 export class InstallPing {
+    private timer: NodeJS.Timeout | null = null;
+
     public constructor(private readonly options: InstallPingOptions) {
+    }
+
+    /**
+     * Pings now and then every 24 hours. The switch is read on every tick, so turning it off in the admin
+     * panel stops the pings without a restart. The timer never keeps the process alive.
+     */
+    public start(): void {
+        this.stop();
+        this.send();
+        this.timer = setInterval(() => this.send(), INTERVAL_MS);
+        this.timer.unref();
+    }
+
+    /** Stops the daily pings. */
+    public stop(): void {
+        if (this.timer) {
+            clearInterval(this.timer);
+            this.timer = null;
+        }
     }
 
     /**

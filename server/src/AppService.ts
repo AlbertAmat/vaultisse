@@ -506,8 +506,8 @@ export class AppService {
         // Log server start
         this.m_logger.info(`Server running on port ${this.m_port};`)
 
-        // Fire-and-forget; see InstallPing for what is (and isn't) sent.
-        this.m_installPing.send();
+        // Now and every 24 hours; see InstallPing for what is (and isn't) sent.
+        this.m_installPing.start();
     }
 
     /** Get Express application instance */
@@ -662,6 +662,7 @@ export class AppService {
 
     /** Stops the admin portal's background work and listener (used on shutdown and by the tests). */
     public async stopAdmin(): Promise<void> {
+        this.m_installPing.stop();
         this.m_blockedIps.stop();
         this.m_notices.stop();
         this.m_notifier.stop();

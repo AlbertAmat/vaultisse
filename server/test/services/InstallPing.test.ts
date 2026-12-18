@@ -42,4 +42,21 @@ describe("InstallPing", () => {
         await new Promise((resolve) => setImmediate(resolve));
         expect(debug).toHaveBeenCalledWith(expect.stringContaining("ENOTFOUND"));
     });
+
+    it("pings at start and then every 24 hours until stopped", () => {
+        jest.useFakeTimers();
+        try {
+            mockedAxios.post.mockResolvedValue({status: 200});
+            const {ping} = make();
+            ping.start();
+            expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+            jest.advanceTimersByTime(24 * 60 * 60 * 1000);
+            expect(mockedAxios.post).toHaveBeenCalledTimes(2);
+            ping.stop();
+            jest.advanceTimersByTime(48 * 60 * 60 * 1000);
+            expect(mockedAxios.post).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 });
