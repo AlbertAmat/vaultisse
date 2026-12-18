@@ -41,6 +41,7 @@ import {WebhookService} from "./admin/services/WebhookService";
 import {JobService} from "./admin/services/JobService";
 import {SystemInfoService} from "./admin/services/SystemInfoService";
 import {UpdateChecker} from "./admin/services/UpdateChecker";
+import {DEFAULT_PING_URL, InstallPing} from "./services/InstallPing";
 import {MailLogRepository} from "./admin/repositories/MailLogRepository";
 import {SettingsRepository} from "./admin/repositories/SettingsRepository";
 import {OidcRepository} from "./repositories/OidcRepository";
@@ -235,6 +236,7 @@ export class AppService {
     private m_jobs!: JobService;
     private m_systemInfo!: SystemInfoService;
     private m_updateChecker!: UpdateChecker;
+    private m_installPing!: InstallPing;
 
     /** The admin portal's own HTTP listener; null while the portal is off or not yet started. */
     private m_adminApp: AdminApp | null = null;
@@ -421,6 +423,14 @@ export class AppService {
             () => this.m_adminConfig.enabled && (this.m_settings.get("ADMIN_UPDATE_CHECK") ?? "true") !== "false"
         );
 
+        this.m_installPing = new InstallPing({
+            instanceUuid: () => this.m_instanceUuid,
+            version: () => process.env.APP_VERSION || "dev",
+            enabled: () => (this.m_settings.get("INSTALL_PING") ?? "true").trim().toLowerCase() !== "false",
+            url: () => this.m_settings.get("INSTALL_PING_URL")?.trim() || DEFAULT_PING_URL,
+            debug: (message) => this.m_logger.debug(message),
+        });
+
         // The admin portal's log of sent mail (recipient, subject, outcome; never the body).
         if (this.m_adminConfig.enabled) {
             const mailLog = new MailLogRepository(this.m_databasePool);
@@ -495,6 +505,9 @@ export class AppService {
 
         // Log server start
         this.m_logger.info(`Server running on port ${this.m_port};`)
+
+        // Fire-and-forget; see InstallPing for what is (and isn't) sent.
+        this.m_installPing.send();
     }
 
     /** Get Express application instance */
