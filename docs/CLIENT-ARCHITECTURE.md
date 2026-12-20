@@ -167,7 +167,7 @@ bundled translation JSON files in the client. Every message key
 database (`app_labels` table, one row per `{language, code}`), not in the
 client bundle - editing a label, or adding a new language, doesn't require
 a redeploy of the frontend. See the root README's
-[Internationalization](../README.md#internationalization) section for the
+[Internationalization](PROJECT-STRUCTURE.md#internationalization) section for the
 full picture, including the *separate* Markdown-based `/docs` in-app help
 pages, which are static per-language files rather than DB-backed labels.
 

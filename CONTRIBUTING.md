@@ -32,7 +32,7 @@ before investing time in a pull request.
 
 ## Project setup
 
-See the [README](README.md#getting-started) for full setup instructions (database,
+See [DEVELOPMENT.md](docs/DEVELOPMENT.md#getting-started) for full setup instructions (database,
 environment variables, running the client and server). In short:
 
 ```bash
@@ -43,12 +43,12 @@ npm run dev:client     # in another terminal
 
 ## Repository layout
 
-This is an npm-workspaces-free monorepo with two independent Node projects:
+This is an npm-workspaces monorepo. The two main projects are:
 
 - `client/` — Vue 3 + Vuetify 3 SPA (Vite, TypeScript)
 - `server/` — Express REST API (TypeScript, PostgreSQL)
 
-See the [Architecture section of the README](README.md#architecture) for how the
+See the [project structure](docs/PROJECT-STRUCTURE.md) for how the
 code is organized inside each and how they communicate.
 
 ## Coding conventions

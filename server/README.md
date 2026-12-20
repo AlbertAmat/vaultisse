@@ -1,8 +1,7 @@
 # Vaultisse — Server
 
 Express + TypeScript REST API for Vaultisse, backed by PostgreSQL. See the
-[repository root README](../README.md) for the full project overview,
-architecture, and setup instructions covering both the client and the server.
+[development guide](../docs/DEVELOPMENT.md) for setup instructions covering both the client and the server.
 
 ## Quick start
 
@@ -12,9 +11,9 @@ cp .env.example .env   # then fill in your local values
 npm run dev            # starts the API with tsx watch
 ```
 
-See [Configure the server](../README.md#3-configure-the-server) in the root
-README for what each environment variable does, and
-[Set up the database](../README.md#2-set-up-the-database) for loading the schema.
+See [Configure the server](../docs/DEVELOPMENT.md#3-configure-the-server) in the development
+guide for what each environment variable does, and
+[Set up the database](../docs/DEVELOPMENT.md#2-set-up-the-database) for loading the schema.
 
 ## Scripts
 
@@ -25,7 +24,7 @@ README for what each environment variable does, and
 
 ## Structure
 
-See [Server (backend)](../README.md#server-backend) in the root README for a
+See [Server (backend)](../docs/PROJECT-STRUCTURE.md#server-backend) for a
 breakdown of `src/routes`, `src/middlewares`, `src/types`, `src/utils`, and
 `src/assets`.
 

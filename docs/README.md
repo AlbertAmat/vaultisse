@@ -6,10 +6,15 @@ confused with the **in-app** `/docs` help pages (`client/src/views/docs/content/
 which are end-user-facing, translated into four languages, and explain how to
 *use* the app rather than how it's built.
 
-Start with the [root README](../README.md) for the project overview and
-architecture map; come here for the parts worth a longer explanation than fit
+Start with the [project structure](PROJECT-STRUCTURE.md) for the architecture map; come here for the parts worth a longer explanation than fit
 there.
 
+- **[PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md)** - repository layout, frontend,
+  backend, and how they talk to each other.
+- **[DEVELOPMENT.md](DEVELOPMENT.md)** - running from source, production builds and
+  releases.
+- **[CONFIGURATION.md](CONFIGURATION.md)** - the admin panel versus environment
+  variables, every variable by topic, and which one wins.
 - **[AUTHENTICATION.md](AUTHENTICATION.md)** - the session model: JWTs,
   `token_version`, per-session revocation (`user_sessions`), the audit trail
   (`activity_log`), and how a dying session surfaces on the client.
