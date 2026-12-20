@@ -205,7 +205,7 @@ const clearable = computed(() => {
 		{scope: "books" as ClearScope, label: "Books", count: c.books, hint: `With their ${num(c.copies)} copies, ${num(c.files)} ebook files, reading status and the loan history.`},
 		{scope: "customers" as ClearScope, label: "Borrowers", count: c.customers, hint: "Copies on loan to them go back on the shelf, and their loan history is removed."},
 		{scope: "authors" as ClearScope, label: "Authors", count: c.authors, hint: ""},
-		{scope: "categories" as ClearScope, label: "Categories", count: c.categories, hint: "Books stay, without a category."},
+		{scope: "categories" as ClearScope, label: "Categories", count: c.categories, hint: "Books stay, but lose these categories."},
 		{scope: "locations" as ClearScope, label: "Locations", count: c.locations, hint: "Copies stay, without a location."},
 		{scope: "groups" as ClearScope, label: "Borrower groups", count: c.groups, hint: ""},
 		{scope: "history" as ClearScope, label: "Loan history", count: c.history, hint: "Only the record of past loans."},

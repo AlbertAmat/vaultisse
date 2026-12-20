@@ -35,7 +35,7 @@ export class BookService {
      * @param name Book title.
      * @param image_url Cover image URL, or a `data:` URI, or null to leave unchanged.
      * @param isbn ISBN code, or null.
-     * @param category_id Category id, or null.
+     * @param category_ids Full desired list of category ids.
      * @param language_code 2-letter language code, or null.
      * @param authors Full desired list of author ids (diffed against the current set).
      * @param description Free-text description, or null.
@@ -49,7 +49,7 @@ export class BookService {
         name: string,
         image_url: string | null,
         isbn: string | null,
-        category_id: number | null,
+        category_ids: number[],
         language_code: string | null,
         authors: number[],
         description: string | null,
@@ -62,7 +62,7 @@ export class BookService {
             name: name,
             image_url,
             isbn,
-            category_id: category_id,
+            category_ids: category_ids,
             language_code: language_code,
             authors: authors,
             description: description,

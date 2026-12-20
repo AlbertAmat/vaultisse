@@ -29,14 +29,15 @@ delivery mechanism: the app-policy bootstrap.
 
 Straight CRUD at `/category` ([`CategoriesRoute.ts`](../server/src/routes/CategoriesRoute.ts)):
 `GET`/`POST`/`PUT /:id`/`DELETE /:id`, each row just `{id, name}`. Used to
-group books by genre/shelving section (`books.category_id`) and referenced
-throughout search (`GET /book/search?category_id=`) and the
+group books by genre/shelving section and referenced throughout search
+(`GET /book/search?category_id=`) and the
 [dashboard's category shelves](DASHBOARD.md).
 
-Deleting a category doesn't cascade to books - `books.category_id` is
-nullable, so a book left without its category just becomes uncategorized
-rather than being deleted itself (verify against the schema before relying
-on this if you're changing the FK).
+A book can have any number of categories (`book_categories`). It's found when
+filtering by any of them, and is listed under each one when grouping by
+category or on the dashboard. Deleting a category only removes its
+`book_categories` rows: the books stay, and one with no category left counts as
+uncategorized.
 
 ## Authors
 

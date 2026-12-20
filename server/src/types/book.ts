@@ -13,7 +13,7 @@ export interface BookSearchResult {
     name: string;
     image_url: string | null;
     isbn: string | null;
-    category_id: number | null;
+    category_ids: number[];
     language_code: string | null;
     reading_status: ReadingStatusEnum | null;
     authors: BookAuthor[];
@@ -68,7 +68,7 @@ export interface BookDetail {
     description: string | null;
     image_url: string | null;
     isbn: string | null;
-    category_id: number | null;
+    category_ids: number[];
     language_code: string | null;
     publisher: string | null;
     published_date: string | null;
@@ -89,7 +89,7 @@ export interface UpdateBookFields {
     description: string | null;
     image_url: string | null;
     isbn: string | null;
-    category_id: number | null;
+    category_ids?: number[];
     language_code: string | null;
     authors?: number[];
     publisher: string | null;
@@ -104,7 +104,6 @@ export interface IsbnBookInput {
     description?: string;
     imageUrl: string | null;
     isbnCode: string;
-    categoryId: number | null;
     publisher: string | null;
     formattedPublishedDate: string | null;
     languageCode: string | null;
@@ -122,7 +121,7 @@ export interface BookEnrichmentRow {
     published_date: Date | string | null;
     language_code: string | null;
     pages: number | null;
-    category_id: number | null;
+    has_category: boolean;
 }
 
 export interface BookFileForDownload {

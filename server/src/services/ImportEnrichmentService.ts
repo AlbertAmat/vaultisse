@@ -5,6 +5,7 @@
  * from Open Library (and Google / LibraryThing / Wikipedia when those
  * helpers would).
  */
+import {MAX_LOOKUP_CATEGORIES} from "./BookService";
 import {Pool} from "pg";
 import {BookRepository} from "../repositories/BookRepository";
 import {BookMetadataRepository} from "../repositories/BookMetadataRepository";
@@ -89,7 +90,7 @@ export class ImportEnrichmentService {
         let publishedDate: string | null = null;
         let language: string | null = null;
         let pages: number | null = null;
-        let categoryName: string | null = null;
+        let categoryNames: string[] = [];
 
         if (book.isbn) {
             const meta = await BookMetadataRepository.fetchBookMetadata(book.isbn, googleApiKey, libraryThingApiKey);
@@ -100,7 +101,7 @@ export class ImportEnrichmentService {
                 publishedDate = this.formatPublishedDate(meta.publishedDate);
                 language = BookMetadataRepository.normalizeLanguageCode(meta.language);
                 pages = meta.pageCount && meta.pageCount > 0 ? meta.pageCount : null;
-                categoryName = meta.categories?.[0] ?? null;
+                categoryNames = (meta.categories ?? []).slice(0, MAX_LOOKUP_CATEGORIES);
             }
         }
 
@@ -116,7 +117,9 @@ export class ImportEnrichmentService {
         if (language) {
             await repo.ensureLanguage(language);
         }
-        const categoryId = book.category_id ?? await this.ensureCategory(categoryName, vaultId);
+        if (!book.has_category) {
+            await repo.ensureCategoriesAndLink(bookId, categoryNames, vaultId);
+        }
 
         await repo.fillEmptyFields(
             bookId,
@@ -125,7 +128,6 @@ export class ImportEnrichmentService {
                 isbnCode: book.isbn ?? "",
                 description: description ?? undefined,
                 imageUrl,
-                categoryId,
                 publisher: publisher ? publisher.slice(0, 100) : null,
                 formattedPublishedDate: publishedDate,
                 languageCode: language,
@@ -147,25 +149,7 @@ export class ImportEnrichmentService {
             || !book.published_date
             || !book.language_code
             || !book.pages
-            || !book.category_id;
-    }
-
-    /**
-     * Finds or creates a category by name.
-     * @param name Category name, or null to no-op.
-     * @param vaultId Vault id.
-     * @returns The category id, or null if `name` was null.
-     */
-    private async ensureCategory(name: string | null, vaultId: number): Promise<number | null> {
-        if (!name) {
-            return null;
-        }
-        const repo = new BookRepository(this.pool);
-        const existing = await repo.findCategoryByName(name, vaultId);
-        if (existing !== null) {
-            return existing;
-        }
-        return repo.insertCategory(name, vaultId);
+            || !book.has_category;
     }
 
     /**

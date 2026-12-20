@@ -926,22 +926,26 @@ export class BookMetadataRepository {
     }
 
     /**
-     * Picks a single representative category out of a raw subjects list, preferring "Fiction".
+     * Cleans a raw subjects list into categories, dropping catalog noise and repeats. "Fiction" goes first.
      * @param subjects Raw subject strings.
-     * @returns A one-element category array, or undefined.
+     * @returns The categories, or undefined if none are left.
      */
     private static pickCategories(subjects: string[] | undefined): string[] | undefined {
         if (!subjects?.length) {
             return undefined;
         }
-        const cleaned = subjects
-            .map((s) => s.trim())
-            .filter((s) => s && !s.toLowerCase().startsWith("nyt:") && !/^fiction\s*\//i.test(s));
-        const fiction = cleaned.find((s) => /^fiction$/i.test(s));
-        if (fiction) {
-            return ["Fiction"];
+        const noise = /^(nyt:|fiction\s*\/)|[:=]|accessible book|protected daisy|in library|large type|reading level|overdrive/i;
+        const unique = new Map<string, string>();
+        for (const subject of subjects.map((s) => s.trim())) {
+            if (subject && subject.length <= 50 && !noise.test(subject) && !unique.has(subject.toLowerCase())) {
+                unique.set(subject.toLowerCase(), subject);
+            }
         }
-        return cleaned.length ? [cleaned[0]] : undefined;
+        if (unique.has("fiction")) {
+            unique.delete("fiction");
+            return ["Fiction", ...unique.values()];
+        }
+        return unique.size ? [...unique.values()] : undefined;
     }
 
     /**

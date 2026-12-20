@@ -126,7 +126,7 @@ export class VaultisseCsvParser {
             publishedDate: VaultisseCsvParser.toPublishedDate(row["Published Year"]),
             pages: VaultisseCsvParser.toPages(row.Pages),
             formatName: row.Format?.trim() || null,
-            categoryName: row.Category?.trim() || null,
+            categoryNames: (row.Category ?? "").split(";").map((name) => name.trim()).filter(Boolean),
             description: row.Description?.trim() || null,
             languageCode: VaultisseCsvParser.toLanguageCode(row.Language),
             // A data:image/png|jpeg;base64,... URI or a URL from an allowed host

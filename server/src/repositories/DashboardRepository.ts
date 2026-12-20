@@ -168,18 +168,20 @@ export class DashboardRepository {
             WITH top_categories AS (
                 SELECT c.id, c.name, COUNT(b.id) AS count
                   FROM categories c
-                           LEFT JOIN books b ON b.category_id = c.id AND b.vault_id = c.vault_id
+                           LEFT JOIN book_categories bc ON bc.category_id = c.id
+                           LEFT JOIN books b ON b.id = bc.book_id AND b.vault_id = c.vault_id
                  WHERE c.vault_id = $1
                  GROUP BY c.id, c.name
                  ORDER BY count DESC, c.name ASC
                      LIMIT 6
             ),
                  ranked_books AS (
-                     SELECT b.id, b.name, b.image_url, b.category_id,
-                            ROW_NUMBER() OVER (PARTITION BY b.category_id ORDER BY b.date_created DESC) AS rn
+                     SELECT b.id, b.name, b.image_url, bc.category_id,
+                            ROW_NUMBER() OVER (PARTITION BY bc.category_id ORDER BY b.date_created DESC) AS rn
                        FROM books b
+                              JOIN book_categories bc ON bc.book_id = b.id
                       WHERE b.vault_id = $1
-                        AND b.category_id IN (SELECT id FROM top_categories)
+                        AND bc.category_id IN (SELECT id FROM top_categories)
                  )
             SELECT tc.id AS category_id, tc.name AS category_name, tc.count,
                    rb.id AS book_id, rb.name AS book_name, rb.image_url

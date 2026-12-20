@@ -208,7 +208,7 @@ describe("POST /import/library - vaultisse origin", () => {
         expect(detailRes.body.authors.map((a: any) => a.name).sort()).toEqual(["Neil Gaiman", "Terry Pratchett"]);
 
         const categoriesRes = await user.agent.get("/api/rest/category");
-        expect(categoriesRes.body.some((c: any) => c.name === "Fantasy" && c.id === detailRes.body.category_id)).toBe(true);
+        expect(categoriesRes.body.some((c: any) => c.name === "Fantasy" && detailRes.body.category_ids.includes(c.id))).toBe(true);
     });
 
     it("uses an explicit base64 cover as-is, without an ISBN lookup", async () => {

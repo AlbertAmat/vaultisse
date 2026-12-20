@@ -27,7 +27,7 @@ library.
 Two distinct concepts, both under "Library" in the UI:
 
 - **A `books` row** is catalog metadata: title, description, cover, ISBN,
-  category, author(s), language, publisher, page count, format. It's
+  categories, author(s), language, publisher, page count, format. It's
   singular - "The Hobbit" is one `books` row no matter how many copies you own.
 - **A `book_stocks` row** is one physical copy of that book: it has its own
   scannable `code`, a `status` (available / not available / booked / damaged),
@@ -41,6 +41,8 @@ each independently trackable and independently loanable.
 erDiagram
     books ||--o{ book_stocks : "has copies"
     books ||--o{ book_authors : ""
+    books ||--o{ book_categories : ""
+    categories ||--o{ book_categories : ""
     authors ||--o{ book_authors : ""
     books ||--o{ book_files : "backup files (1/type)"
     book_stocks }o--o| locations : "stored at"
@@ -133,7 +135,10 @@ Details worth knowing:
   result - this is what the "Find cover" button in the empty cover slot
   (`BookImage.vue`) calls, for a book that was added without a match (or
   before one existed).
-- **Find-or-create everywhere**: category (`__ensureCategory`), author(s)
+- **Several categories**: up to three of the looked-up subjects become
+  categories, and only for a book that has none yet. In a Vaultisse CSV import
+  the `Category` column takes any number of them, separated by `;`.
+- **Find-or-create everywhere**: categories (`ensureCategoriesAndLink`), author(s)
   (`__ensureAuthors`), and the book itself (`__getOrCreateBook`, matched by
   ISBN) are all find-or-create rather than blind inserts. Re-scanning the
   same ISBN reuses the row and **fills empty fields** (description, cover,

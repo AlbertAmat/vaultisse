@@ -6,7 +6,6 @@ export interface InsertImportedBookFields {
     description: string | null;
     imageUrl: string | null;
     isbn: string | null;
-    categoryId: number | null;
     formatId: number | null;
     publisher: string | null;
     publishedDate: string | null;
@@ -67,24 +66,6 @@ export class ImportRepository {
     }
 
     /**
-     * Find-or-create a category by name for this vault. `null` if `name` is falsy - imported without a category rather than guessing one.
-     * @param name Category name, or null.
-     * @param vaultId Vault id.
-     * @returns The category id, or null.
-     */
-    public async ensureCategory(name: string | null, vaultId: number): Promise<number | null> {
-        if (!name) {
-            return null;
-        }
-        const repo = new BookRepository(this.db);
-        const existing = await repo.findCategoryByName(name, vaultId);
-        if (existing !== null) {
-            return existing;
-        }
-        return repo.insertCategory(name, vaultId);
-    }
-
-    /**
      * Find-or-create a location by name for this vault.
      * @param name Location name.
      * @param vaultId Vault id.
@@ -138,15 +119,14 @@ export class ImportRepository {
      */
     public async insertBook(vaultId: number, userId: number, fields: InsertImportedBookFields): Promise<number> {
         const result = await this.db.query(
-            `INSERT INTO books (name, description, image_url, isbn, category_id, format_id, publisher, published_date, language_code, pages, vault_id, user_created)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            `INSERT INTO books (name, description, image_url, isbn, format_id, publisher, published_date, language_code, pages, vault_id, user_created)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
              RETURNING id`,
             [
                 fields.name,
                 fields.description,
                 fields.imageUrl,
                 fields.isbn,
-                fields.categoryId,
                 fields.formatId,
                 fields.publisher,
                 fields.publishedDate,

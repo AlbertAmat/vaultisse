@@ -120,8 +120,8 @@
 
 								<div class="pb-book-view-grid">
 									<div class="pb-book-view-field">
-										<div class="pb-eyebrow">{{t(AppLabels.CATEGORY)}}</div>
-										<div class="pb-book-view-value">{{ categoryName || emptyValue }}</div>
+										<div class="pb-eyebrow">{{t(AppLabels.CATEGORIES)}}</div>
+										<div class="pb-book-view-value">{{ categoryNames || emptyValue }}</div>
 									</div>
 									<div class="pb-book-view-field">
 										<div class="pb-eyebrow">{{t(AppLabels.LANGUAGE)}}</div>
@@ -190,12 +190,15 @@
 								</div>
 
 								<div class="d-flex">
-									<!-- Category -->
+									<!-- Categories -->
 									<v-select
-										v-model="category"
+										v-model="categories"
 										:disabled="disableFields"
 										:items="categoriesJson()"
-										:label="t(AppLabels.CATEGORY)"
+										:label="t(AppLabels.CATEGORIES)"
+										multiple
+										chips
+										closable-chips
 										density="compact"
 										variant="outlined"
 										item-value="value"
@@ -367,7 +370,7 @@ const editing: Ref<boolean> = ref(false);
 interface BookSnapshot {
 	name: string;
 	isbn: string | null;
-	categoryId: number | null;
+	categoryIds: number[];
 	languageCode: string | null;
 	formatId: number | null;
 	pages: number;
@@ -474,17 +477,17 @@ const language = computed({
 
 const languageName = computed(() => applicationService.getLanguage(model.getBook().getLanguageCode())?.getLanguageName() ?? null);
 
-const category = computed({
+const categories = computed({
 	get() {
-		return model.getBook().getCategoryId();
+		return model.getBook().getCategoryIds();
 	},
-	set(val: number | null) {
-		model.getBook().setCategoryId(val);
+	set(val: number[] | null) {
+		model.getBook().setCategoryIds(val ?? []);
 		hasChanges.value = true;
 	}
 })
 
-const categoryName = computed(() => applicationService.getCategory(model.getBook().getCategoryId())?.getCategoryName() ?? null);
+const categoryNames = computed(() => applicationService.getCategoryNames(model.getBook().getCategoryIds()).join(", "));
 
 const readingStatus = computed(() => model.getBook().getReadingStatus());
 
@@ -654,7 +657,7 @@ function startEditing() {
 	snapshot = {
 		name: book.getName(),
 		isbn: book.getIsbn(),
-		categoryId: book.getCategoryId(),
+		categoryIds: [...book.getCategoryIds()],
 		languageCode: book.getLanguageCode(),
 		formatId: book.getFormat()?.getFormatId() ?? null,
 		pages: book.getNumberOfPages(),
@@ -672,7 +675,7 @@ function cancelEditing() {
 		const book = model.getBook();
 		book.setName(snapshot.name);
 		book.setIsbn(snapshot.isbn);
-		book.setCategoryId(snapshot.categoryId);
+		book.setCategoryIds(snapshot.categoryIds);
 		book.setLanguageCode(snapshot.languageCode);
 		book.setFormat(snapshot.formatId != null ? applicationService.getFormat(snapshot.formatId) || null : null);
 		book.setNumberOfPages(snapshot.pages);

@@ -85,7 +85,7 @@ describe("PUT /book/:id", () => {
             name: "Final Title",
             description: "A great book.",
             isbn: null,
-            category_id: null,
+            category_ids: [],
             language_code: null,
             authors: [authorId],
             publisher: "Acme",
@@ -215,7 +215,7 @@ describe("GET /book/search", () => {
             ids.push(created.body);
             const updated = await user.agent.put(`/api/rest/book/${created.body}`).send({
                 name: fixture.name, publisher: fixture.publisher, pages: fixture.pages,
-                published_date: fixture.published_date, category_id: categoryId, authors: [],
+                published_date: fixture.published_date, category_ids: categoryId ? [categoryId] : [], authors: [],
             });
             expect(updated.status).toBe(200);
         }
@@ -293,13 +293,39 @@ describe("GET /book/search", () => {
         expect(res.body.books).toEqual([]);
     });
 
+    it("assigns several categories and finds the book under each of them", async () => {
+        const ids: number[] = [];
+        for (const name of ["Zoology multi", "History multi"]) {
+            ids.push((await user.agent.post("/api/rest/category").send({name})).body.id);
+        }
+        const {body: id} = await user.agent.post("/api/rest/book").field("name", "Multi Category Book");
+        const save = (extra: object) => user.agent.put(`/api/rest/book/${id}`).send({name: "Multi Category Book", authors: [], ...extra});
+        const categoriesOfBook = async () => (await user.agent.get(`/api/rest/book/${id}`)).body.category_ids;
+
+        // Unknown ids are ignored; the rest come back ordered by category name.
+        expect((await save({category_ids: [...ids, 999999999]})).status).toBe(200);
+        expect(await categoriesOfBook()).toEqual([ids[1], ids[0]]);
+
+        for (const categoryId of [ids[0], ids[1], ids.join(",")]) {
+            const res = await user.agent.get("/api/rest/book/search").query({category_id: categoryId});
+            expect(res.body.books.map((b: any) => b.id)).toEqual([id]);
+            expect(res.body.total).toBe(1);
+        }
+
+        // Leaving category_ids out keeps them; an empty list removes them.
+        await save({});
+        expect(await categoriesOfBook()).toHaveLength(2);
+        await save({category_ids: []});
+        expect(await categoriesOfBook()).toEqual([]);
+    });
+
     it("filters by category_id", async () => {
         const categoryRes = await user.agent.post("/api/rest/category").send({name: "Sci-Fi Search Test"});
         const categoryId = categoryRes.body.id;
 
         const createRes = await user.agent.post("/api/rest/book").field("name", "Categorized Book");
         await user.agent.put(`/api/rest/book/${createRes.body}`).send({
-            name: "Categorized Book", category_id: categoryId, authors: [],
+            name: "Categorized Book", category_ids: categoryId ? [categoryId] : [], authors: [],
         });
 
         const res = await user.agent.get("/api/rest/book/search").query({category_id: categoryId});

@@ -10,12 +10,12 @@ import {ReadingStatusEnum} from "./IReadingStatus";
  * @example
  * const item: IBookItem = {
  *   id: 12, name: "The Hobbit", image_url: null, isbn: "9780261102217",
- *   category_id: 3, language_code: "en", authors: [{ id: 4, name: "J.R.R. Tolkien" }]
+ *   category_ids: [3], language_code: "en", authors: [{ id: 4, name: "J.R.R. Tolkien" }]
  * };
  */
 export default interface IBookItem extends IBookBase{
-    /** Category id, or null if uncategorized. */
-    category_id: number | null;
+    /** Ids of the book's categories, ordered by name; empty if uncategorized. */
+    category_ids: number[];
     /** 2-letter language code, or null if unset. */
     language_code: string | null;
     /** Authors attached to this book. */

@@ -25,14 +25,20 @@
 				>
 					{{ book.getAuthors()[0].getAuthorName() }}
 				</div>
+
+				<!-- Book categories -->
+				<div v-if="categoryNames" :title="categoryNames" class="book-subtitle ellipsis">
+					{{ categoryNames }}
+				</div>
 			</div>
 		</router-link>
 	</v-hover>
 </template>
 
 <script setup lang="ts">
-/** One book card in the search results grid: poster-style cover with name and first author below. */
-import {ref, Ref} from "vue";
+/** One book card in the search results grid: poster-style cover with name and first author below, followed by its categories. */
+import {computed, ref, Ref} from "vue";
+import {applicationService} from "@/service/ApplicationService";
 import BookItem from "@/model/book/BookItem";
 
 //@ts-ignore
@@ -43,6 +49,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const categoryNames = computed(() => applicationService.getCategoryNames(props.book.getCategoryIds()).join(", "));
 
 /**
  *

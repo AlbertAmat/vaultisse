@@ -33,6 +33,9 @@ const ALLOWED_IMAGE_HOSTS = new Set([
 ]);
 
 /** Business rules for the Book resource. Calls BookRepository (+ AuthorRepository/LocationRepository/CustomerRepository/LoanHistoryRepository for cross-resource checks and BookMetadataRepository for ISBN lookups); throws DomainError subclasses for expected failures. */
+/** Most categories taken from one ISBN lookup; providers can return dozens of subjects. */
+export const MAX_LOOKUP_CATEGORIES = 3;
+
 export class BookService {
     /**
      * @param pool Database connection pool, forwarded to fresh repositories on every call.
@@ -89,7 +92,7 @@ export class BookService {
         id: number,
         vaultId: number,
         fields: {
-            name: string; image_url: string | null; isbn: string | null; category_id: number | null;
+            name: string; image_url: string | null; isbn: string | null; category_ids?: number[];
             language_code: string | null; authors?: number[]; description: string | null;
             publisher: string | null; published_date: string | null; pages: number | null;
             format_id: number | null;
@@ -106,6 +109,15 @@ export class BookService {
         }
 
         await repo.updateFields(id, vaultId, fields);
+
+        if (Array.isArray(fields.category_ids)) {
+            const categoryIds = fields.category_ids.map(Number).filter(Number.isInteger);
+            await withTransaction(this.pool, async (client) => {
+                const txRepo = new BookRepository(client);
+                await txRepo.removeCategoryLinks(id);
+                await txRepo.addCategoryLinks(id, categoryIds, vaultId);
+            });
+        }
 
         if (fields.authors && Array.isArray(fields.authors)) {
             const existingAuthors = await repo.getAuthorIds(id);
@@ -365,20 +377,6 @@ export class BookService {
     }
 
     /**
-     * Finds or creates a category by name.
-     * @param name Category name, or null to no-op.
-     * @param vaultId Vault id.
-     * @returns The category id, or null if `name` was null.
-     */
-    private async ensureCategory(name: string | null, vaultId: number): Promise<number | null> {
-        if (!name) return null;
-        const repo = new BookRepository(this.pool);
-        const existing = await repo.findCategoryByName(name, vaultId);
-        if (existing !== null) return existing;
-        return repo.insertCategory(name, vaultId);
-    }
-
-    /**
      * Finds a book by ISBN, overlaying fresh metadata onto it; otherwise inserts a new one.
      * @param book Looked-up book fields.
      * @param vaultId Vault id.
@@ -470,25 +468,28 @@ export class BookService {
 
         const formattedPublishedDate = this.formatPublishedDate(publishedDate);
         const imageUrl: string | null = imageLinks?.thumbnail ?? null;
-        const categoryName = this.truncate(categories?.[0] ?? null, 100);
+        const categoryNames = (categories ?? []).slice(0, MAX_LOOKUP_CATEGORIES);
         const languageCode = BookMetadataRepository.normalizeLanguageCode(language);
 
         try {
             const repo = new BookRepository(this.pool);
             await repo.ensureLanguage(languageCode);
-            const categoryId = await this.ensureCategory(categoryName, vaultId);
-
             const bookId = await this.getOrCreateBook({
                 name: this.truncate(name, 255)!,
                 description,
                 imageUrl,
                 isbnCode,
-                categoryId,
                 publisher: this.truncate(publisher, 100),
                 formattedPublishedDate,
                 languageCode,
                 pages: pages && pages > 0 ? pages : null,
             }, vaultId, userId);
+
+            // Looked-up categories only fill a book that has none, never adding to the user's own choice.
+            const row = await repo.findRowForEnrichment(bookId, vaultId);
+            if (row && !row.has_category) {
+                await repo.ensureCategoriesAndLink(bookId, categoryNames, vaultId);
+            }
 
             if (authors?.length) {
                 await this.ensureAuthorsAndLink(

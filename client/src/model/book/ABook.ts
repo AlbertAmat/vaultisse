@@ -27,8 +27,8 @@ export default abstract class ABook {
     /** ISBN code, or null if none. */
     protected m_isbn: Ref<string | null>;
 
-    /** Category id, or null if uncategorized. */
-    protected m_categoryId: Ref<number | null>;
+    /** Category ids, empty if uncategorized. */
+    protected m_categoryIds: Ref<number[]>;
 
     /** 2-letter language code, or null if unset. */
     protected m_languageCode: Ref<string | null>;
@@ -43,7 +43,7 @@ export default abstract class ABook {
         this.m_authors.value = data.authors.map((author) => new BookAuthor(author));
         this.m_imageUrl = ref(data.image_url);
         this.m_isbn = ref(data.isbn);
-        this.m_categoryId = ref(data.category_id);
+        this.m_categoryIds = ref(data.category_ids);
         this.m_languageCode = ref(data.language_code);
         this.m_readingStatus = ref(data.reading_status);
     }
@@ -98,14 +98,14 @@ export default abstract class ABook {
         this.m_isbn.value = value;
     }
 
-    /** @returns The category id, or null if uncategorized. */
-    public getCategoryId(): number | null {
-        return this.m_categoryId.value;
+    /** @returns The category ids, empty if uncategorized. */
+    public getCategoryIds(): number[] {
+        return this.m_categoryIds.value;
     }
 
-    /** @param value New category id, or null to uncategorize. */
-    public setCategoryId(value: number | null) {
-        this.m_categoryId.value = value;
+    /** @param value New full list of category ids. */
+    public setCategoryIds(value: number[]) {
+        this.m_categoryIds.value = value;
     }
 
     /** @returns The 2-letter language code, or null if unset. */

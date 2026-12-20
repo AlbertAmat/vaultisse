@@ -37,7 +37,8 @@ VALUES ('1.0.0/1.sql'),
        ('1.3.7.sql'),
        ('1.3.9.sql'),
        ('1.3.12.sql'),
-       ('1.3.15.sql');
+       ('1.3.15.sql'),
+       ('1.3.16.sql');
 
 CREATE TABLE app_languages
 (
@@ -1911,7 +1912,6 @@ CREATE TABLE books
     description    TEXT,
     image_url      TEXT,
     isbn           VARCHAR(20),
-    category_id    INT,
     format_id      INT,
     publisher      VARCHAR(100),
     published_date DATE,
@@ -1921,11 +1921,20 @@ CREATE TABLE books
     date_created   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     user_created   INT,
     FOREIGN KEY (user_created) REFERENCES users (id) ON DELETE SET NULL,
-    FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL,
     FOREIGN KEY (language_code) REFERENCES languages (code) ON DELETE SET NULL,
     FOREIGN KEY (format_id) REFERENCES formats (id) ON DELETE SET NULL,
     CONSTRAINT books_isbn_vault_unique UNIQUE (isbn, vault_id)
 );
+
+-- Categories assigned to a book (a book can have any number of them).
+CREATE TABLE book_categories
+(
+    book_id     INT NOT NULL REFERENCES books (id) ON DELETE CASCADE,
+    category_id INT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+    PRIMARY KEY (book_id, category_id)
+);
+
+CREATE INDEX book_categories_category_id_idx ON book_categories (category_id);
 
 -- Each vault member's personal reading progress for a book, independent of
 -- any physical stock's status: 0 = want to read, 1 = currently reading,

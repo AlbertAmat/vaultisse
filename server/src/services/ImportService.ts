@@ -129,7 +129,6 @@ export class ImportService {
                     }
 
                     const formatId = await repo.findFormatId(book.formatName);
-                    const categoryId = await repo.ensureCategory(book.categoryName ?? null, vaultId);
                     await new BookRepository(client).ensureLanguage(book.languageCode ?? null);
 
                     // CSV Cover column only (Vaultisse origin). Do not resolve a
@@ -144,7 +143,6 @@ export class ImportService {
                         description: book.description ?? null,
                         imageUrl,
                         isbn: book.isbn,
-                        categoryId,
                         formatId,
                         publisher: this.truncate(book.publisher, 100),
                         publishedDate: book.publishedDate,
@@ -154,6 +152,7 @@ export class ImportService {
                     });
 
                     await repo.ensureAuthors(bookId, book.authors, vaultId);
+                    await new BookRepository(client).ensureCategoriesAndLink(bookId, book.categoryNames ?? [], vaultId);
 
                     for (const locationName of book.locations ?? []) {
                         await repo.addStockAtLocation(bookId, locationName, vaultId);

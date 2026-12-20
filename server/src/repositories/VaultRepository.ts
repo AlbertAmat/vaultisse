@@ -250,7 +250,7 @@ export class VaultRepository {
         );
         for (const row of categories.rows) {
             if (row.target_id) {
-                await this.db.query("UPDATE books SET category_id = $1 WHERE category_id = $2", [row.target_id, row.source_id]);
+                await this.db.query("UPDATE book_categories SET category_id = $1 WHERE category_id = $2", [row.target_id, row.source_id]);
                 await this.db.query("DELETE FROM categories WHERE id = $1", [row.source_id]);
             } else {
                 await this.db.query("UPDATE categories SET vault_id = $1 WHERE id = $2", [targetVaultId, row.source_id]);

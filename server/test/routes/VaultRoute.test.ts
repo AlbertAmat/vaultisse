@@ -352,7 +352,8 @@ describe("deleting a vault with content (transfer)", () => {
         const {rows: [{id: groupBId}]} = await pool.query("INSERT INTO customer_groups (vault_id, name) VALUES ($1, 'VIP') RETURNING id", [vaultBId]);
         const {rows: [{id: locBId}]} = await pool.query("INSERT INTO locations (vault_id, name, \"default\") VALUES ($1, 'Storage', TRUE) RETURNING id", [vaultBId]);
         const {rows: [{id: customerBId}]} = await pool.query("INSERT INTO customers (vault_id, name, group_id) VALUES ($1, 'Alice', $2) RETURNING id", [vaultBId, groupBId]);
-        const {rows: [{id: bookBId}]} = await pool.query("INSERT INTO books (vault_id, name, category_id) VALUES ($1, 'The Shining', $2) RETURNING id", [vaultBId, catBId]);
+        const {rows: [{id: bookBId}]} = await pool.query("INSERT INTO books (vault_id, name) VALUES ($1, 'The Shining') RETURNING id", [vaultBId]);
+        await pool.query("INSERT INTO book_categories (book_id, category_id) VALUES ($1, $2)", [bookBId, catBId]);
         await pool.query("INSERT INTO book_authors (book_id, author_id, vault_id) VALUES ($1, $2, $3)", [bookBId, authorBId, vaultBId]);
         await pool.query("INSERT INTO book_stocks (vault_id, book_id, code, location_id, status) VALUES ($1, $2, 'ABC1234567', $3, 0)", [vaultBId, bookBId, locBId]);
 
@@ -375,7 +376,7 @@ describe("deleting a vault with content (transfer)", () => {
         expect((await pool.query("SELECT id FROM customer_groups WHERE id = $1", [groupBId])).rows).toEqual([]);
 
         // The moved book now points at vault A's pre-existing category, and its author link was repointed.
-        const bookRes = await pool.query("SELECT vault_id, category_id FROM books WHERE id = $1", [bookBId]);
+        const bookRes = await pool.query("SELECT b.vault_id, bc.category_id FROM books b JOIN book_categories bc ON bc.book_id = b.id WHERE b.id = $1", [bookBId]);
         expect(bookRes.rows[0]).toEqual({vault_id: vaultAId, category_id: catAId});
         const bookAuthorRes = await pool.query("SELECT author_id, vault_id FROM book_authors WHERE book_id = $1", [bookBId]);
         expect(bookAuthorRes.rows).toEqual([{author_id: authorAId, vault_id: vaultAId}]);

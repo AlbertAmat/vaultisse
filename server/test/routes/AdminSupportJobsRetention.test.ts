@@ -261,7 +261,8 @@ describe("clear a vault", () => {
         const location = (await q("INSERT INTO locations (vault_id, name) VALUES ($1, 'Shelf A') RETURNING id", [vault.id]))[0].id;
         const group = (await q("INSERT INTO customer_groups (vault_id, name) VALUES ($1, 'Class 1') RETURNING id", [vault.id]))[0].id;
         const customer = (await q("INSERT INTO customers (vault_id, name, group_id) VALUES ($1, 'A Borrower', $2) RETURNING id", [vault.id, group]))[0].id;
-        const book = (await q("INSERT INTO books (vault_id, name, category_id) VALUES ($1, 'A Secret Title', $2) RETURNING id", [vault.id, category]))[0].id;
+        const book = (await q("INSERT INTO books (vault_id, name) VALUES ($1, 'A Secret Title') RETURNING id", [vault.id]))[0].id;
+        await q("INSERT INTO book_categories (book_id, category_id) SELECT id, $2 FROM books WHERE vault_id = $1", [vault.id, category]);
         await q("INSERT INTO book_authors (book_id, author_id, vault_id) VALUES ($1, $2, $3)", [book, author, vault.id]);
         const code = `s${Math.random().toString(36).slice(2, 11)}`;
         await q("INSERT INTO book_stocks (book_id, vault_id, code, status, location_id, customer_id, loaned_at) VALUES ($1, $2, $3, 2, $4, $5, NOW())", [book, vault.id, code, location, customer]);
@@ -293,7 +294,7 @@ describe("clear a vault", () => {
         expect(some.body.removed).toMatchObject({authors: 1, categories: 1, locations: 1, groups: 1});
         expect(some.body.counts).toMatchObject({authors: 0, categories: 0, locations: 0, groups: 0, books: 1, customers: 1, history: 1});
         expect((await pool().query("SELECT location_id FROM book_stocks WHERE code = $1", [code])).rows[0].location_id).toBeNull();
-        expect((await pool().query("SELECT category_id FROM books WHERE vault_id = $1", [vault.id])).rows[0].category_id).toBeNull();
+        expect((await pool().query("SELECT 1 FROM book_categories bc JOIN books b ON b.id = bc.book_id WHERE b.vault_id = $1", [vault.id])).rowCount).toBe(0);
 
         // Borrowers: the copy on loan to them goes back on the shelf, and their loans go with them.
         await admin.reauth();

@@ -45,7 +45,11 @@ export class BookRepository {
                    books.name,
                    books.image_url,
                    books.isbn,
-                   books.category_id,
+                   ARRAY(SELECT bc.category_id
+                           FROM book_categories bc
+                                    JOIN categories c ON c.id = bc.category_id
+                          WHERE bc.book_id = books.id
+                          ORDER BY LOWER(c.name), c.id) AS category_ids,
                    books.language_code,
                    brs.status AS reading_status,
                    COALESCE(
@@ -60,7 +64,6 @@ export class BookRepository {
             FROM books
                      LEFT JOIN book_authors ON books.id = book_authors.book_id
                      LEFT JOIN authors ON book_authors.author_id = authors.id
-                     LEFT JOIN categories ON categories.id = books.category_id AND categories.vault_id = $1
                      LEFT JOIN book_reading_status brs ON brs.book_id = books.id AND brs.user_id = $2
         `;
 
@@ -80,7 +83,7 @@ export class BookRepository {
         }
 
         if (filter.categoryId && filter.categoryId.length > 0) {
-            conditions.push(`category_id = ANY($${params.length + 1})`);
+            conditions.push(`EXISTS (SELECT 1 FROM book_categories bc WHERE bc.book_id = books.id AND bc.category_id = ANY($${params.length + 1}))`);
             params.push(filter.categoryId);
         }
 
@@ -122,7 +125,7 @@ export class BookRepository {
                     break;
                 }
                 case SearchFilter.NO_CATEGORY: {
-                    conditions.push(`books.category_id IS NULL`);
+                    conditions.push(`NOT EXISTS (SELECT 1 FROM book_categories bc WHERE bc.book_id = books.id)`);
                     break;
                 }
             }
@@ -174,6 +177,10 @@ export class BookRepository {
             WHEN POSITION(',' IN ${authorName}) > 0 THEN SPLIT_PART(${authorName}, ',', 1)
             ELSE REGEXP_REPLACE(${authorName}, '^.* ', '')
         END)), ''))`;
+        // A book with several categories sorts under the alphabetically first one.
+        const categoryName = `(SELECT MIN(NULLIF(LOWER(BTRIM(c.name)), ''))
+            FROM book_categories bc JOIN categories c ON c.id = bc.category_id
+            WHERE bc.book_id = books.id)`;
         const ORDER_BY_CLAUSES: Record<SortType, string> = {
             [SortType.NAME_ASC]: "books.name ASC",
             [SortType.NAME_DESC]: "books.name DESC",
@@ -187,8 +194,8 @@ export class BookRepository {
             [SortType.PUBLISHER_DESC]: "NULLIF(LOWER(BTRIM(books.publisher)), '') DESC NULLS LAST",
             [SortType.PAGES_ASC]: "books.pages ASC NULLS LAST",
             [SortType.PAGES_DESC]: "books.pages DESC NULLS LAST",
-            [SortType.CATEGORY_ASC]: "NULLIF(LOWER(BTRIM(categories.name)), '') ASC NULLS LAST",
-            [SortType.CATEGORY_DESC]: "NULLIF(LOWER(BTRIM(categories.name)), '') DESC NULLS LAST"
+            [SortType.CATEGORY_ASC]: `${categoryName} ASC NULLS LAST`,
+            [SortType.CATEGORY_DESC]: `${categoryName} DESC NULLS LAST`
         };
 
         sqlStatement += `
@@ -197,11 +204,9 @@ export class BookRepository {
                 books.name,
                 books.image_url,
                 books.isbn,
-                books.category_id,
                 books.language_code,
                 brs.status,
-                books.date_created,
-                categories.name
+                books.date_created
             ORDER BY ${ORDER_BY_CLAUSES[filter.sort]}, books.name ASC, books.id ASC
             LIMIT ${MAX_ROWS} OFFSET ${skip};
         `;
@@ -290,7 +295,11 @@ export class BookRepository {
                    books.description,
                    books.image_url,
                    books.isbn,
-                   books.category_id,
+                   ARRAY(SELECT bc.category_id
+                           FROM book_categories bc
+                                    JOIN categories c ON c.id = bc.category_id
+                          WHERE bc.book_id = books.id
+                          ORDER BY LOWER(c.name), c.id) AS category_ids,
                    books.language_code,
                    books.publisher,
                    books.published_date,
@@ -359,7 +368,6 @@ export class BookRepository {
                      books.description,
                      books.image_url,
                      books.isbn,
-                     books.category_id,
                      books.language_code,
                      books.publisher,
                      books.published_date,
@@ -401,21 +409,19 @@ export class BookRepository {
                  description    = $2,
                  image_url      = $3,
                  isbn           = $4,
-                 category_id    = $5,
-                 format_id      = $6,
-                 publisher      = $7,
-                 published_date = $8,
-                 language_code  = $9,
-                 pages          = $10,
+                 format_id      = $5,
+                 publisher      = $6,
+                 published_date = $7,
+                 language_code  = $8,
+                 pages          = $9,
                  date_updated   = CURRENT_TIMESTAMP
-             WHERE id = $11
-               AND vault_id = $12`,
+             WHERE id = $10
+               AND vault_id = $11`,
             [
                 fields.name,
                 fields.description,
                 fields.image_url,
                 fields.isbn,
-                fields.category_id,
                 fields.format_id,
                 fields.publisher,
                 fields.published_date,
@@ -656,6 +662,46 @@ export class BookRepository {
     }
 
     /**
+     * Assigns categories to a book, on top of those it already has. Ids that
+     * aren't categories of `vaultId` are ignored.
+     * @param bookId Book id.
+     * @param categoryIds Category ids to assign.
+     * @param vaultId Vault id.
+     */
+    public async addCategoryLinks(bookId: number, categoryIds: number[], vaultId: number): Promise<void> {
+        await this.db.query(
+            `INSERT INTO book_categories (book_id, category_id)
+             SELECT $1, id FROM categories WHERE id = ANY($2::int[]) AND vault_id = $3
+             ON CONFLICT DO NOTHING`,
+            [bookId, categoryIds, vaultId]
+        );
+    }
+
+    /**
+     * Unassigns every category from a book.
+     * @param bookId Book id.
+     */
+    public async removeCategoryLinks(bookId: number): Promise<void> {
+        await this.db.query('DELETE FROM book_categories WHERE book_id = $1', [bookId]);
+    }
+
+    /**
+     * Find-or-creates each named category and assigns it to a book.
+     * @param bookId Book id.
+     * @param names Category names; blanks and repeats are dropped.
+     * @param vaultId Vault id.
+     */
+    public async ensureCategoriesAndLink(bookId: number, names: string[], vaultId: number): Promise<void> {
+        const ids: number[] = [];
+        for (const name of new Set(names.map((n) => n.trim().slice(0, 100)).filter(Boolean))) {
+            ids.push(await this.findCategoryByName(name, vaultId) ?? await this.insertCategory(name, vaultId));
+        }
+        if (ids.length) {
+            await this.addCategoryLinks(bookId, ids, vaultId);
+        }
+    }
+
+    /**
      * Finds a book by exact ISBN, scoped to `vaultId`.
      * @param isbnCode ISBN to search for.
      * @param vaultId Vault id.
@@ -675,16 +721,15 @@ export class BookRepository {
     public async insertFull(book: IsbnBookInput, vaultId: number, userId: number): Promise<number> {
         const result = await this.db.query(
             `INSERT INTO books (
-                name, description, image_url, isbn, category_id,
+                name, description, image_url, isbn,
                 publisher, published_date, language_code, pages, vault_id, user_created
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
             RETURNING id`,
             [
                 book.name,
                 book.description,
                 book.imageUrl,
                 book.isbnCode,
-                book.categoryId,
                 book.publisher,
                 book.formattedPublishedDate,
                 book.languageCode,
@@ -707,19 +752,17 @@ export class BookRepository {
             `UPDATE books SET
                 description = COALESCE(NULLIF(BTRIM(description), ''), $1),
                 image_url = COALESCE(image_url, $2),
-                category_id = COALESCE(category_id, $3),
-                publisher = COALESCE(publisher, $4),
-                published_date = COALESCE(published_date, $5),
-                language_code = COALESCE(language_code, $6),
+                publisher = COALESCE(publisher, $3),
+                published_date = COALESCE(published_date, $4),
+                language_code = COALESCE(language_code, $5),
                 pages = CASE
-                    WHEN pages IS NULL OR pages = 0 THEN COALESCE($7, pages)
+                    WHEN pages IS NULL OR pages = 0 THEN COALESCE($6, pages)
                     ELSE pages
                 END
-            WHERE id = $8 AND vault_id = $9`,
+            WHERE id = $7 AND vault_id = $8`,
             [
                 book.description ?? null,
                 book.imageUrl ?? null,
-                book.categoryId ?? null,
                 book.publisher ?? null,
                 book.formattedPublishedDate ?? null,
                 book.languageCode ?? null,
@@ -1026,7 +1069,8 @@ export class BookRepository {
     public async findRowForEnrichment(id: number, vaultId: number): Promise<BookEnrichmentRow | null> {
         const result = await this.db.query(
             `SELECT id, name, isbn, description, image_url, publisher, published_date,
-                    language_code, pages, category_id
+                    language_code, pages,
+                    EXISTS (SELECT 1 FROM book_categories bc WHERE bc.book_id = books.id) AS has_category
                FROM books
               WHERE id = $1 AND vault_id = $2`,
             [id, vaultId]

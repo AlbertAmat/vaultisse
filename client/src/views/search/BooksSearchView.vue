@@ -216,12 +216,15 @@ const {t} = useI18n();
 const groupedBooks = computed(() => {
 	const groups = new Map<number | null, BookItemModel[]>();
 	for (const book of model.getBooks()) {
-		const categoryId = book.getCategoryId();
-		const bucket = groups.get(categoryId);
-		if (bucket) {
-			bucket.push(book);
-		} else {
-			groups.set(categoryId, [book]);
+		// A book with several categories is listed under each of them.
+		const ids = book.getCategoryIds();
+		for (const categoryId of ids.length ? ids : [null]) {
+			const bucket = groups.get(categoryId);
+			if (bucket) {
+				bucket.push(book);
+			} else {
+				groups.set(categoryId, [book]);
+			}
 		}
 	}
 

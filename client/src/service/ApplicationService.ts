@@ -281,6 +281,14 @@ export class ApplicationService {
     }
 
     /**
+     * Names of the given categories, skipping ids that no longer exist.
+     * @param ids - Category ids.
+     */
+    public getCategoryNames(ids: number[]): string[] {
+        return ids.map((id) => this.getCategory(id)?.getCategoryName()).filter((name): name is string => !!name);
+    }
+
+    /**
      * Replaces the current categories list with a new one.
      * Useful when categories are updated or re-fetched.
      * @param items New full list of categories.

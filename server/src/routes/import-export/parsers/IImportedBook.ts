@@ -18,8 +18,8 @@ export interface IImportedBook {
     pages: number | null;
     /** Matched case-insensitively against `formats.name`; `null` if there's no reasonable match. */
     formatName: string | null;
-    /** Find-or-created per user, same as `books.category_id`. Optional - origins that have no notion of a genre/category (e.g. Goodreads) just omit it. */
-    categoryName?: string | null;
+    /** Find-or-created per vault. Optional - origins that have no notion of a genre/category leave it out. */
+    categoryNames?: string[];
     description?: string | null;
     /** A bare 2-letter code, matching `languages.code` - anything else is dropped by the parser rather than passed through. */
     languageCode?: string | null;
@@ -36,7 +36,7 @@ export interface IImportedBook {
     readingStatus?: ReadingStatusEnum | null;
     /**
      * Names of physical locations the book should get one "available" stock
-     * at each - find-or-created per user, same as `categoryName`. One entry
+     * at each - find-or-created per user, same as `categoryNames`. One entry
      * per copy the origin implies the user owns (Goodreads' custom shelves,
      * e.g. "office", once its one `readingStatus` shelf is excluded).
      * Omitted/empty for an origin with no notion of physical placement.
