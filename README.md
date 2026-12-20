@@ -104,6 +104,19 @@ are looking for one. All participants are expected to follow the [Code of Conduc
 
 Found a security problem? Please **do not** open a public issue; see [SECURITY.md](SECURITY.md).
 
+## Contributors
+
+Thanks to everyone who has helped build Vaultisse:
+
+<p>
+  <a href="https://github.com/AlbertAmat"><img src="https://github.com/AlbertAmat.png?size=128" alt="AlbertAmat" title="AlbertAmat" width="64" height="64"></a>
+  <a href="https://github.com/Silver-Golden"><img src="https://github.com/Silver-Golden.png?size=128" alt="Silver-Golden" title="Silver-Golden" width="64" height="64"></a>
+  <a href="https://github.com/TimothyWright95"><img src="https://github.com/TimothyWright95.png?size=128" alt="TimothyWright95" title="TimothyWright95" width="64" height="64"></a>
+  <a href="https://github.com/RoigetVictor"><img src="https://github.com/RoigetVictor.png?size=128" alt="RoigetVictor" title="RoigetVictor" width="64" height="64"></a>
+  <a href="https://github.com/sheyabernstein"><img src="https://github.com/sheyabernstein.png?size=128" alt="sheyabernstein" title="sheyabernstein" width="64" height="64"></a>
+  <a href="https://github.com/axxes8"><img src="https://github.com/axxes8.png?size=128" alt="axxes8" title="axxes8" width="64" height="64"></a>
+</p>
+
 ## License
 
 Vaultisse is released under the [MIT License](LICENSE).
