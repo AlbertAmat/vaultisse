@@ -31,6 +31,35 @@ export class NotificationRepository {
     }
 
     /**
+     * Looks up a book's title.
+     * @param bookId Book id.
+     * @returns The title, or null.
+     */
+    public async findBookName(bookId: number): Promise<string | null> {
+        const result = await this.db.query(`SELECT name FROM books WHERE id = $1`, [bookId]);
+        return result.rows[0]?.name ?? null;
+    }
+
+    /**
+     * Lists the addresses of the accepted members who can lend a vault's books.
+     * @param vaultId Vault id.
+     * @param exceptUserId A member to leave out (whoever is asking).
+     * @returns Their email addresses.
+     */
+    public async listLenderEmails(vaultId: number, exceptUserId: number): Promise<string[]> {
+        const result = await this.db.query(
+            `SELECT u.email
+               FROM vault_users vu
+               JOIN users u ON u.id = vu.user_id
+               JOIN vault_roles vr ON vr.code = vu.role
+              WHERE vu.vault_id = $1 AND vu.status = $2 AND vr.can_edit_catalog AND u.id <> $3
+                AND u.disabled = FALSE AND u.email_verified = TRUE`,
+            [vaultId, VaultUserStatus.ACCEPTED, exceptUserId]
+        );
+        return result.rows.map((row) => row.email);
+    }
+
+    /**
      * Lists the addresses of the accepted members who can manage a vault's members.
      * @param vaultId Vault id.
      * @returns Their email addresses.

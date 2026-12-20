@@ -9,6 +9,7 @@ them afterward.
 
 - [`book_stocks` vs. `loan_history`](#book_stocks-vs-loan_history)
 - [Currently on loan](#currently-on-loan)
+- [Requests to borrow](#requests-to-borrow)
 - [The loan history report](#the-loan-history-report)
 - [Where this lives in code](#where-this-lives-in-code)
 
@@ -61,6 +62,33 @@ Returning a book from this list reuses the existing
 `POST /book/return` endpoint (see [BOOKS.md](BOOKS.md)) - `LoansRoute.ts` is
 deliberately listing-only, no mutation endpoints of its own.
 
+## Requests to borrow
+
+A member who can borrow (`canBorrow`) can ask for a book from its page, with
+an optional note, while loans are on, a copy is free and someone else in the
+vault can lend (nobody approves their own request). The members who can
+lend (`canEditCatalog`) are emailed, when mail is configured, and decide on
+the **Pending requests** tab of the Loans page:
+
+- **Approve** lends an available copy to the requester and records it in
+  `loan_history`.
+- **Decline** closes the request.
+
+The requester is emailed the decision, and can cancel a pending request from
+the **Pending requests** tab of *My loans*. There is one pending request per
+member and book, and no more pending requests than free copies. Lending the
+book to the requester by hand approves their request.
+
+Requests live in `loan_requests`; the vault is the book's.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `POST /loans/requests` | `canBorrow` | ask for a book (`bookId`, `note`) |
+| `GET /loans/requests/mine` | `canBorrow` | your pending requests |
+| `DELETE /loans/requests/:id` | `canBorrow` | cancel your own |
+| `GET /loans/requests` | `canEditCatalog` | the vault's pending requests |
+| `POST /loans/requests/:id/approve`, `/decline` | `canEditCatalog` | decide |
+
 ## The loan history report
 
 `GET /loans/report` is the export behind the Loans view's Excel report:
@@ -77,6 +105,7 @@ endpoint is meant for a bounded report, not a full-table dump.
 | Concern | File |
 |---|---|
 | Currently-on-loan listing, history report | `server/src/routes/LoansRoute.ts` |
+| Requests to borrow | `server/src/services/LoanRequestService.ts`, `server/src/repositories/LoanRequestRepository.ts`, `client/src/views/book/compoents/RequestLoanButton.vue` |
 | `loan_history` read/write helpers | `server/src/utils/LoanHistory.ts` |
 | Lend/return actions (mutate `book_stocks` + call the helpers above) | `server/src/routes/CustomerRoute.ts`, `server/src/routes/BooksRoute.ts` |
 | `loan_history`/`book_stocks` schema | `assets/db/databaseSchema.sql` |

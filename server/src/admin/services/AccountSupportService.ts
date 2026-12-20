@@ -133,6 +133,9 @@ export class AccountSupportService {
             await client.query("INSERT INTO account_tags (user_id, tag, created_by, created_date) SELECT $2, tag, created_by, created_date FROM account_tags WHERE user_id = $1 ON CONFLICT DO NOTHING", [sourceId, targetId]);
             await client.query("UPDATE book_reading_status SET user_id = $2 WHERE user_id = $1 AND book_id NOT IN (SELECT book_id FROM book_reading_status WHERE user_id = $2)", [sourceId, targetId]);
 
+            // Only one pending request per member and book: the target's own stays.
+            await client.query("DELETE FROM loan_requests WHERE user_id = $1 AND status = 0 AND book_id IN (SELECT book_id FROM loan_requests WHERE user_id = $2 AND status = 0)", [sourceId, targetId]);
+
             // Everything else that points at the account (who created a book, who borrowed a copy, the activity log, ...).
             const refs = (await client.query(
                 `SELECT c.conrelid::regclass::text AS tbl, a.attname AS col FROM pg_constraint c

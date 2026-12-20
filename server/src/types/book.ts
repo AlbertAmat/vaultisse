@@ -82,6 +82,12 @@ export interface BookDetail {
     authors: BookAuthor[];
     /** Display name of whoever added this book to the vault, or null if unknown (predates tracking, or that account has since been deleted). */
     created_by: string | null;
+    /** How many members are waiting to borrow this book. */
+    pending_requests: number;
+    /** Id of the caller's own pending request for this book, or null. */
+    my_request_id: number | null;
+    /** Whether someone other than the caller could approve a request from them. */
+    has_other_lender: boolean;
 }
 
 export interface UpdateBookFields {

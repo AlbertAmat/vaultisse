@@ -37,10 +37,36 @@ export interface IMyLoanHistoryRow {
     returnedAt: string | null;
 }
 
+/** A pending request to borrow a book, as returned by `GET /loans/requests/mine`. */
+export interface IMyLoanRequest {
+    /** Request id. */
+    id: number;
+    /** The message sent with it, or null. */
+    note: string | null;
+    /** When it was made, ISO string. */
+    createdAt: string;
+    /** Book id. */
+    bookId: number;
+    /** Book title. */
+    bookName: string;
+    /** Cover image URL/data-URI, or null if none. */
+    imageUrl: string | null;
+}
+
+/** A pending request as whoever can accept it sees it, from `GET /loans/requests`. */
+export interface IPendingLoanRequest extends IMyLoanRequest {
+    /** Name of the member asking. */
+    requesterName: string;
+    /** Copies that could be lent right now. */
+    availableCopies: number;
+}
+
 /** Everything the "My loans" view shows. */
 export interface IMyLoansData {
     /** Copies currently on loan to the caller. */
     loans: IMyLoan[];
     /** The caller's whole loan history. */
     history: IMyLoanHistoryRow[];
+    /** The caller's requests still waiting for a decision. */
+    requests: IMyLoanRequest[];
 }

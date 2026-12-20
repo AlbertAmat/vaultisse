@@ -309,6 +309,17 @@ export class BookRepository {
                    books.format_id,
                    brs.status AS reading_status,
                    creator.name AS created_by,
+                   (SELECT COUNT(*)::int
+                      FROM loan_requests lr
+                               JOIN vault_users vu ON vu.user_id = lr.user_id AND vu.vault_id = $2 AND vu.status = 1
+                               JOIN vault_roles vr ON vr.code = vu.role AND vr.can_borrow
+                     WHERE lr.book_id = books.id AND lr.status = 0) AS pending_requests,
+                   (SELECT lr.id FROM loan_requests lr WHERE lr.book_id = books.id AND lr.user_id = $3 AND lr.status = 0) AS my_request_id,
+                   EXISTS (SELECT 1
+                             FROM vault_users vu
+                                      JOIN users u ON u.id = vu.user_id AND u.disabled = FALSE
+                                      JOIN vault_roles vr ON vr.code = vu.role AND vr.can_edit_catalog
+                            WHERE vu.vault_id = $2 AND vu.status = 1 AND vu.user_id <> $3) AS has_other_lender,
                    COALESCE(
                            json_agg(
                                DISTINCT jsonb_build_object(

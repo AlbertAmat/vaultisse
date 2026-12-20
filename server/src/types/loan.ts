@@ -43,6 +43,30 @@ export interface LoanHistoryRow {
     returnedAt: string | null;
 }
 
+/** `loan_requests.status`. */
+export enum LoanRequestStatus {
+    PENDING = 0,
+    APPROVED = 1,
+    DECLINED = 2,
+    CANCELLED = 3,
+}
+
+/** A pending request of the calling vault member. */
+export interface MyLoanRequest {
+    id: number;
+    note: string | null;
+    createdAt: string;
+    bookId: number;
+    bookName: string;
+    imageUrl: string | null;
+}
+
+/** A pending request, as seen by whoever can accept it. */
+export interface PendingLoanRequest extends MyLoanRequest {
+    requesterName: string;
+    availableCopies: number;
+}
+
 /** A copy that can be lent right now. */
 export interface AvailableStock {
     code: string;

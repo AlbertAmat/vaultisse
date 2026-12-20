@@ -6,6 +6,7 @@
 import {BaseController} from "@/controller/BaseController";
 import ILoansResponse, {ILoan} from "@vaultisse/types/loans/ILoan";
 import {api} from "@/plugins/api";
+import {IPendingLoanRequest} from "@vaultisse/types/loans/IMyLoan";
 import {ICustomerGroup} from "@vaultisse/types/customer/ICustomerGroup";
 import {ICustomerDetail} from "@vaultisse/types/customer/ICustomer";
 import {i18n} from "@/plugins/i18n/i18n";
@@ -44,10 +45,17 @@ export default class LoansController extends BaseController<ILoansResponse> {
     /** Stock codes currently being returned, so their row can show a loading state. */
     private m_returning: Ref<string[]> = ref([]);
 
+    /** Requests to borrow waiting for a decision. */
+    private m_requests: Ref<IPendingLoanRequest[]> = ref([]);
+
+    /** Ids of the requests being decided, so their row can show a loading state. */
+    private m_deciding: Ref<number[]> = ref([]);
+
     public constructor() {
         super(i18n.global.t(AppLabels.LOANS));
         api.customerGroups.getGroups().then((groups) => this.m_groups.value = groups);
         api.customers.getPageData().then((data) => this.m_customers.value = data.customers);
+        this.loadRequests();
     }
 
     /** @returns The first page of loans for the current filters. */
@@ -159,6 +167,37 @@ export default class LoansController extends BaseController<ILoansResponse> {
             await this.refresh();
         } finally {
             this.m_returning.value.splice(this.m_returning.value.indexOf(stockCode), 1);
+        }
+    }
+
+    /** Reloads the pending requests. */
+    public async loadRequests() {
+        this.m_requests.value = await api.loans.getPendingRequests();
+    }
+
+    /** @returns Requests to borrow waiting for a decision, oldest first. */
+    public getRequests(): IPendingLoanRequest[] {
+        return this.m_requests.value;
+    }
+
+    /** @returns Ids of the requests being decided. */
+    public getDeciding(): number[] {
+        return this.m_deciding.value;
+    }
+
+    /**
+     * Accepts or declines a request, then reloads the requests and loans.
+     * @param id Request id.
+     * @param approve True to lend the book, false to decline.
+     */
+    public async decideRequest(id: number, approve: boolean) {
+        this.m_deciding.value.push(id);
+        try {
+            await (approve ? api.loans.approveRequest(id) : api.loans.declineRequest(id));
+        } finally {
+            // Also after a failure: someone else may have decided it meanwhile.
+            await Promise.all([this.loadRequests(), this.refresh()]);
+            this.m_deciding.value.splice(this.m_deciding.value.indexOf(id), 1);
         }
     }
 }

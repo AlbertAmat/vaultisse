@@ -1,6 +1,8 @@
 <template>
 	<page-component :model="model">
 		<template v-slot:append>
+			<request-loan-button v-if="!editing && model.hasData()" :book="model.getBook()"/>
+
 			<v-menu v-if="!editing">
 				<template v-slot:activator="{ props: readingStatusMenuProps }">
 					<v-btn
@@ -340,6 +342,7 @@ import PageComponent from "@/views/PageComponent.vue";
 import BookController from "@/controller/book/BookController";
 import CardComponent from "@/components/card/CardComponent.vue";
 import BookStocks from "@/views/book/compoents/BookStocks.vue";
+import RequestLoanButton from "@/views/book/compoents/RequestLoanButton.vue";
 import {computed, ref, Ref, shallowRef, ShallowRef} from "vue";
 import BookAuthor from "@/model/author/BookAuthor";
 import {applicationService} from "@/service/ApplicationService";

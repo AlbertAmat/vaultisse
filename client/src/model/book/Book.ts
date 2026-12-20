@@ -61,6 +61,15 @@ export default class Book extends BookItem {
     /** Display name of whoever added this book to the vault, or null if unknown. */
     private readonly m_createdBy: string | null;
 
+    /** How many members are waiting to borrow this book. */
+    private m_pendingRequests: Ref<number>;
+
+    /** Id of the caller's own pending request, or null. */
+    private m_myRequestId: Ref<number | null>;
+
+    /** Whether someone other than the caller could approve a request from them. */
+    private readonly m_hasOtherLender: boolean;
+
     /** @param data Raw full book detail data from the server. */
     public constructor(data: IBook) {
         super(data);
@@ -70,11 +79,50 @@ export default class Book extends BookItem {
         this.m_dateCreated = new Date(data.date_created);
         this.m_dateUpdated = new Date(data.date_updated);
         this.m_createdBy = data.created_by;
+        this.m_pendingRequests = ref(data.pending_requests ?? 0);
+        this.m_myRequestId = ref(data.my_request_id ?? null);
+        this.m_hasOtherLender = data.has_other_lender ?? false;
         this.m_pages = ref(data.pages || 0);
         this.m_format = shallowRef(data.format_id ? applicationService.getFormat(data.format_id) || null : null);
 
         this.m_stocks = shallowRef(data.stocks.map((stock) => new BookStock(this,stock)));
         this.m_files = shallowRef(data.files);
+    }
+
+    /** @returns How many members are waiting to borrow this book. */
+    public getPendingRequests(): number {
+        return this.m_pendingRequests.value;
+    }
+
+    /** @returns Id of the caller's own pending request, or null. */
+    public getMyRequestId(): number | null {
+        return this.m_myRequestId.value;
+    }
+
+    /** @returns Whether someone other than the caller could approve a request from them. */
+    public hasOtherLender(): boolean {
+        return this.m_hasOtherLender;
+    }
+
+    /**
+     * Asks to borrow this book.
+     * @param note Optional message for whoever decides.
+     */
+    public async requestLoan(note: string | null) {
+        this.m_myRequestId.value = await api.loans.requestLoan(this.getId(), note);
+        this.m_pendingRequests.value += 1;
+        appSnackbarController.show({message: i18n.global.t(AppLabels.SNACKBAR_REQUEST_SENT)});
+    }
+
+    /** Withdraws the caller's pending request. */
+    public async cancelLoanRequest() {
+        if (this.m_myRequestId.value === null) {
+            return;
+        }
+        await api.loans.cancelRequest(this.m_myRequestId.value);
+        this.m_myRequestId.value = null;
+        this.m_pendingRequests.value -= 1;
+        appSnackbarController.show({message: i18n.global.t(AppLabels.SNACKBAR_REQUEST_CANCELLED)});
     }
 
     /** @returns A placeholder "empty" book (id -1) used to initialize forms before real data loads. */
@@ -98,6 +146,9 @@ export default class Book extends BookItem {
             date_updated: "",
             files: [],
             created_by: null,
+            pending_requests: 0,
+            my_request_id: null,
+            has_other_lender: false,
         })
     }
 

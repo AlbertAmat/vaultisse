@@ -28,4 +28,10 @@ export default interface IBook extends IBookItem {
     files: IBookFile[];
     /** Display name of whoever added this book to the vault, or null if unknown (predates tracking, or that account has since been deleted). */
     created_by: string | null;
+    /** How many members are waiting to borrow this book. */
+    pending_requests: number;
+    /** Id of the logged-in member's own pending request for this book, or null. */
+    my_request_id: number | null;
+    /** Whether someone other than the logged-in member could approve a request from them. */
+    has_other_lender: boolean;
 }

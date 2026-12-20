@@ -91,6 +91,52 @@ export class NotificationService {
     }
 
     /**
+     * Tells everyone who can accept it that a member asked to borrow a book.
+     * @param vaultId Vault id.
+     * @param requesterId User who asked.
+     * @param bookId Requested book.
+     * @param note Their message, or null.
+     */
+    public async loanRequested(vaultId: number, requesterId: number, bookId: number, note: string | null): Promise<void> {
+        await this.deliver(async (repo) => {
+            const vaultName = await repo.findVaultName(vaultId);
+            const bookName = await repo.findBookName(bookId);
+            const requester = await repo.findUser(requesterId);
+            if (!vaultName || !bookName || !requester) {
+                return;
+            }
+            for (const email of await repo.listLenderEmails(vaultId, requesterId)) {
+                await appService.getMailService().send(email, `${requester.name} asked to borrow "${bookName}"`,
+                    `${requester.name} (${requester.email}) asked to borrow "${bookName}" from the vault "${vaultName}".\n\n` +
+                    (note ? `Their note:\n${note}\n\n` : "") +
+                    `Approve or decline it under Loans > Pending requests:\n${appService.getMailService().link("/app/loans?tab=requests")}\n`);
+            }
+        });
+    }
+
+    /**
+     * Tells a member whether their request to borrow a book was accepted.
+     * @param vaultId Vault id.
+     * @param userId User who asked.
+     * @param bookId Requested book.
+     * @param approved The decision.
+     */
+    public async loanDecided(vaultId: number, userId: number, bookId: number, approved: boolean): Promise<void> {
+        await this.deliver(async (repo) => {
+            const vaultName = await repo.findVaultName(vaultId);
+            const bookName = await repo.findBookName(bookId);
+            const user = await repo.findUser(userId);
+            if (!vaultName || !bookName || !user) {
+                return;
+            }
+            const decision = approved ? "approved" : "declined";
+            await appService.getMailService().send(user.email, `Your request to borrow "${bookName}" was ${decision}`,
+                `Hello ${user.name},\n\nYour request to borrow "${bookName}" from the vault "${vaultName}" was ${decision}.\n` +
+                (approved ? `\n${appService.getMailService().link("/app/my-loans")}\n` : ""));
+        });
+    }
+
+    /**
      * Tells a user whether their join request was approved or rejected.
      * @param vaultId Vault id.
      * @param userId User who asked.

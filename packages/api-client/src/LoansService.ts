@@ -2,7 +2,7 @@ import type {AxiosInstance} from "axios";
 import ILoansResponse from "@vaultisse/types/loans/ILoan";
 import {IAvailableStock} from "@vaultisse/types/loans/IAvailableStock";
 import ILoanHistoryEntry from "@vaultisse/types/loans/ILoanHistory";
-import {IMyLoan, IMyLoanHistoryRow} from "@vaultisse/types/loans/IMyLoan";
+import {IMyLoan, IMyLoanHistoryRow, IMyLoanRequest, IPendingLoanRequest} from "@vaultisse/types/loans/IMyLoan";
 
 /**
  * Thin HTTP client for the `/api/rest/loans` endpoint (see server/src/routes/LoansRoute.ts).
@@ -30,6 +30,50 @@ export class LoansService {
     public async getMyLoanHistory(): Promise<IMyLoanHistoryRow[]> {
         const {data} = await this.http.get(`/loans/mine/history`);
         return data.rows;
+    }
+
+    /**
+     * Asks to borrow a book; the members who can accept it are emailed.
+     * @param bookId Book id.
+     * @param note Optional message for them.
+     * @returns The new request's id.
+     */
+    public async requestLoan(bookId: number, note: string | null): Promise<number> {
+        const {data} = await this.http.post(`/loans/requests`, {bookId, note});
+        return data.id;
+    }
+
+    /**
+     * The logged-in member's requests still waiting for a decision.
+     * @returns Newest first.
+     */
+    public async getMyRequests(): Promise<IMyLoanRequest[]> {
+        const {data} = await this.http.get(`/loans/requests/mine`);
+        return data.requests;
+    }
+
+    /**
+     * Every pending request in the vault (catalog editors only).
+     * @returns Oldest first.
+     */
+    public async getPendingRequests(): Promise<IPendingLoanRequest[]> {
+        const {data} = await this.http.get(`/loans/requests`);
+        return data.requests;
+    }
+
+    /** @param id The logged-in member's own pending request to withdraw. */
+    public async cancelRequest(id: number): Promise<void> {
+        await this.http.delete(`/loans/requests/${id}`);
+    }
+
+    /** @param id Request to accept, which lends a copy to the requester. */
+    public async approveRequest(id: number): Promise<void> {
+        await this.http.post(`/loans/requests/${id}/approve`);
+    }
+
+    /** @param id Request to turn down. */
+    public async declineRequest(id: number): Promise<void> {
+        await this.http.post(`/loans/requests/${id}/decline`);
     }
 
     /**

@@ -6,6 +6,7 @@ import {CustomerRepository} from "../repositories/CustomerRepository";
 import {VaultRepository} from "../repositories/VaultRepository";
 import {BookMetadataRepository} from "../repositories/BookMetadataRepository";
 import {LoanHistoryRepository} from "../repositories/LoanHistoryRepository";
+import {LoanRequestRepository} from "../repositories/LoanRequestRepository";
 import {withTransaction} from "../repositories/withTransaction";
 import {QuotaService} from "../admin/services/QuotaService";
 import {IsbnVerification} from "../utils/IsbnVerification";
@@ -677,6 +678,8 @@ export class BookService {
             const loanHistory = new LoanHistoryRepository(this.pool);
             if (memberUserId) {
                 await loanHistory.recordMemberLoan(vaultId, stock.code, memberUserId);
+                // Lending by hand answers their pending request too.
+                await new LoanRequestRepository(this.pool).approvePendingFor(Number(bookId), memberUserId);
             } else {
                 await loanHistory.recordLoan(vaultId, stock.code, Number(customerId));
             }
